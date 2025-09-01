@@ -79,7 +79,19 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     this._getAppSettings,
     this._saveAppSettings,
   ) : super(SettingsState(
-          salonInfo: const SalonInfo(name: '', address: '', logoUrl: ''),
+          salonInfo: const SalonInfo(
+            id: '',
+            name: '',
+            email: '',
+            phone: '',
+            ownerId: '',
+            status: '',
+            joinDate: '',
+            hours: [],
+            images: [],
+            createdAt: '',
+            updatedAt: '',
+          ),
           appSettings: const AppSettings(pushNotifications: false, darkMode: false),
         )) {
     loadSettings();

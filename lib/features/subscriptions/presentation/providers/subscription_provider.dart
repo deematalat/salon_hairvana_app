@@ -43,9 +43,8 @@ class SubscriptionNotifier extends StateNotifier<AsyncValue<List<SalonSubscripti
     try {
       await _subscribeToSalon(salonId);
       // Optionally reload subscriptions or update state
-    } catch (error, stackTrace) {
-      // Handle error
-      print('Error subscribing to salon: $error');
+    } catch (error) {
+      // Handle error silently in production
     }
   }
 }

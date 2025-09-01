@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/subscription_provider.dart';
-import '../widgets/subscription_card.dart';
+import '../providers/subscription_plans_provider.dart';
+import '../widgets/subscription_plan_card.dart';
+import 'subscription_plan_detail_screen.dart';
+import '../../../payment/presentation/screens/subscription_payment_screen.dart';
+import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
+import '../../domain/entities/current_salon_subscription.dart';
 
 class SubscriptionsScreen extends ConsumerStatefulWidget {
   const SubscriptionsScreen({Key? key}) : super(key: key);
@@ -11,147 +15,263 @@ class SubscriptionsScreen extends ConsumerStatefulWidget {
 }
 
 class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
+  String? _loadingPlanId;
+
   @override
   void initState() {
     super.initState();
-    // Load subscriptions when screen initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(subscriptionNotifierProvider.notifier).loadSubscriptions();
+      ref.read(subscriptionPlansNotifierProvider.notifier).loadSubscriptionPlans();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final subscriptionState = ref.watch(subscriptionNotifierProvider);
     final theme = Theme.of(context);
+    final subscriptionPlansState = ref.watch(subscriptionPlansNotifierProvider);
+    final selectedSalon = ref.watch(selectedSalonProvider);
+    
+    // Watch current subscription using owner-based provider
+    final currentSubscriptionAsync = ref.watch(ownerCurrentSubscriptionProvider);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: CustomScrollView(
-        slivers: [
-          // App Bar
-          SliverAppBar(
-            expandedHeight: 120,
-            floating: false,
-            pinned: true,
-            backgroundColor: theme.appBarTheme.backgroundColor,
-            elevation: 0,
-            flexibleSpace: FlexibleSpaceBar(
-              title: Text(
-                '💇‍♀️ Salon Subscription Plans',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.textTheme.headlineSmall?.color,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          // Refresh subscriptions data
+          await ref.read(subscriptionPlansNotifierProvider.notifier).loadSubscriptionPlans();
+        },
+        child: CustomScrollView(
+          slivers: [
+            // App Bar
+            SliverAppBar(
+              expandedHeight: 120,
+              floating: false,
+              pinned: true,
+              backgroundColor: theme.appBarTheme.backgroundColor,
+              elevation: 0,
+              flexibleSpace: FlexibleSpaceBar(
+                title: Text(
+                  'Subscription Plans',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.textTheme.headlineSmall?.color,
+                  ),
                 ),
-              ),
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      theme.colorScheme.primary.withOpacity(0.1),
-                      theme.colorScheme.secondary.withOpacity(0.05),
-                    ],
+                background: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        theme.primaryColor.withOpacity(0.1),
+                        theme.primaryColor.withOpacity(0.05),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          // Subscriptions List
-          subscriptionState.when(
-            data: (subscriptions) {
-              return SliverPadding(
-                padding: const EdgeInsets.all(16),
-                sliver: SliverList(
+
+            // Content
+            SliverPadding(
+              padding: const EdgeInsets.all(16),
+              sliver: subscriptionPlansState.when(
+                data: (plans) => SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final subscription = subscriptions[index];
-                      return SubscriptionCard(
-                        subscription: subscription,
-                        onSubscribe: () => _showSubscriptionDialog(context, subscription),
+                      final plan = plans[index];
+                      
+                      return currentSubscriptionAsync.when(
+                        data: (currentSubscription) {
+                          final isCurrentPlan = currentSubscription?.plan.id == plan.id;
+                          final isLoading = _loadingPlanId == plan.id;
+                          
+                          return SubscriptionPlanCard(
+                            plan: plan,
+                            isCurrentPlan: isCurrentPlan,
+                            isLoading: isLoading,
+                            onSubscribe: () => _handleSubscribe(plan.id),
+                            onTap: () => _navigateToPlanDetail(plan.id),
+                          );
+                        },
+                        loading: () => SubscriptionPlanCard(
+                          plan: plan,
+                          isLoading: _loadingPlanId == plan.id,
+                          onSubscribe: () => _handleSubscribe(plan.id),
+                          onTap: () => _navigateToPlanDetail(plan.id),
+                        ),
+                        error: (error, stack) => SubscriptionPlanCard(
+                          plan: plan,
+                          isLoading: _loadingPlanId == plan.id,
+                          onSubscribe: () => _handleSubscribe(plan.id),
+                          onTap: () => _navigateToPlanDetail(plan.id),
+                        ),
                       );
                     },
-                    childCount: subscriptions.length,
+                    childCount: plans.length,
                   ),
                 ),
-              );
-            },
-            loading: () => const SliverFillRemaining(
-              child: Center(
-                child: CircularProgressIndicator(),
-              ),
-            ),
-            error: (error, stackTrace) => SliverFillRemaining(
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.error_outline,
-                      size: 64,
-                      color: theme.colorScheme.error,
+                loading: () => const SliverToBoxAdapter(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32.0),
+                      child: CircularProgressIndicator(),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Something went wrong',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: theme.colorScheme.error,
+                  ),
+                ),
+                error: (error, stack) => SliverToBoxAdapter(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32.0),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 64,
+                            color: theme.colorScheme.error,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Failed to load subscription plans',
+                            style: theme.textTheme.titleMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            error.toString(),
+                            style: theme.textTheme.bodySmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () {
+                              ref.read(subscriptionPlansNotifierProvider.notifier).loadSubscriptionPlans();
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    ElevatedButton(
-                      onPressed: () {
-                        ref.read(subscriptionNotifierProvider.notifier).loadSubscriptions();
-                      },
-                      child: const Text('Try Again'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          // Bottom padding
-          const SliverToBoxAdapter(
-            child: SizedBox(height: 20),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  void _showSubscriptionDialog(BuildContext context, subscription) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Subscribe to ${subscription.planName}'),
-        content: Text(
-          subscription.isFree 
-            ? 'You\'re about to start with the ${subscription.planName}.'
-            : 'You\'re about to subscribe to ${subscription.planName} for \$${subscription.price.toStringAsFixed(0)}/${subscription.billingPeriod}.',
+  Future<void> _handleSubscribe(String planId) async {
+    setState(() {
+      _loadingPlanId = planId;
+    });
+
+    try {
+      // Get the plan details
+      final plansState = ref.read(subscriptionPlansNotifierProvider);
+      final plan = plansState.when(
+        data: (plans) => plans.firstWhere((p) => p.id == planId),
+        loading: () => null,
+        error: (_, __) => null,
+      );
+
+      if (plan == null) {
+        throw Exception('Plan not found');
+      }
+
+      // Show billing cycle selection dialog
+      final billingCycle = await _showBillingCycleDialog();
+      if (billingCycle == null) {
+        return; // User cancelled
+      }
+
+      // Navigate to payment screen
+      final result = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => SubscriptionPaymentScreen(
+            plan: plan,
+            billingCycle: billingCycle,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+      );
+
+      if (result == true) {
+        // Payment successful, refresh subscription data
+        await ref.read(subscriptionPlansNotifierProvider.notifier).loadSubscriptionPlans();
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Successfully subscribed to plan!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to subscribe: ${error.toString()}'),
+            backgroundColor: Colors.red,
           ),
-          ElevatedButton(
-            onPressed: () {
-              ref.read(subscriptionNotifierProvider.notifier).subscribeToSalon(subscription.id);
-              Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(subscription.isFree 
-                    ? 'Successfully started with ${subscription.planName}!'
-                    : 'Successfully subscribed to ${subscription.planName}!'
-                  ),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                ),
-              );
-            },
-            child: Text(subscription.isFree ? 'Get Started' : 'Subscribe'),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingPlanId = null;
+        });
+      }
+    }
+  }
+
+  Future<String?> _showBillingCycleDialog() async {
+    return showDialog<String>(
+      context: context,
+      builder: (BuildContext context) {
+        final theme = Theme.of(context);
+        return AlertDialog(
+          title: Text(
+            'Choose Billing Cycle',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Icon(Icons.calendar_month, color: theme.primaryColor),
+                title: const Text('Monthly'),
+                subtitle: const Text('Billed every month'),
+                onTap: () => Navigator.of(context).pop('monthly'),
+              ),
+              ListTile(
+                leading: Icon(Icons.calendar_today, color: theme.primaryColor),
+                title: const Text('Yearly'),
+                subtitle: const Text('Billed annually (Save money!)'),
+                onTap: () => Navigator.of(context).pop('yearly'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _navigateToPlanDetail(String planId) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SubscriptionPlanDetailScreen(planId: planId),
       ),
     );
   }

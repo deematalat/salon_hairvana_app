@@ -1,97 +1,133 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../domain/entities/appointment.dart';
 
 class AppointmentCard extends StatelessWidget {
   final Appointment appointment;
-  final VoidCallback onReschedule;
-  final VoidCallback onCancel;
+  final bool isRequest;
 
   const AppointmentCard({
     Key? key,
     required this.appointment,
-    required this.onReschedule,
-    required this.onCancel,
+    this.isRequest = false,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Card(
-      elevation: 4,
-      margin: const EdgeInsets.symmetric(vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      color: theme.cardColor,
+    final isTablet = MediaQuery.of(context).size.width > 600;
+    
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(isTablet ? 20 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: colorScheme.primary.withOpacity(0.1),
+                Icon(
+                  isRequest ? Icons.schedule : Icons.event,
+                  color: isRequest ? Colors.orange : Colors.green,
+                  size: isTablet ? 24 : 20,
+                ),
+                SizedBox(width: isTablet ? 12 : 8),
+                Expanded(
                   child: Text(
-                    appointment.initials,
+                    appointment.services.isNotEmpty ? appointment.services.first.name : 'No service',
                     style: TextStyle(
-                      color: colorScheme.primary,
                       fontWeight: FontWeight.bold,
-                      fontSize: 22,
+                      fontSize: isTablet ? 18 : 16,
                     ),
                   ),
                 ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(appointment.clientName, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 18)),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.calendar_month, color: colorScheme.primary, size: 18),
-                          const SizedBox(width: 4),
-                          Text(appointment.date, style: theme.textTheme.bodyMedium),
-                          const SizedBox(width: 12),
-                          Icon(Icons.access_time, color: colorScheme.primary, size: 18),
-                          const SizedBox(width: 4),
-                          Text(appointment.time, style: theme.textTheme.bodyMedium),
-                        ],
-                      ),
-                    ],
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isTablet ? 12 : 8, 
+                    vertical: isTablet ? 6 : 4
+                  ),
+                  decoration: BoxDecoration(
+                    color: isRequest ? Colors.orange : Colors.green,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    isRequest ? 'Request' : 'Confirmed',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: isTablet ? 14 : 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(appointment.service, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
-            Text('with ${appointment.stylist}', style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)),
-            const SizedBox(height: 18),
+            SizedBox(height: isTablet ? 16 : 12),
             Row(
               children: [
+                Icon(
+                  Icons.person, 
+                  size: isTablet ? 18 : 16, 
+                  color: Colors.grey[600]
+                ),
+                SizedBox(width: isTablet ? 10 : 8),
                 Expanded(
-                  child: OutlinedButton.icon(
-                    icon: Icon(Icons.schedule),
-                    label: const Text('Reschedule'),
-                    onPressed: onReschedule,
+                  child: Text(
+                    appointment.user?.name ?? 'Unknown Client',
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: isTablet ? 16 : 14,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: isTablet ? 12 : 8),
             Row(
               children: [
+                Icon(
+                  Icons.access_time, 
+                  size: isTablet ? 18 : 16, 
+                  color: Colors.grey[600]
+                ),
+                SizedBox(width: isTablet ? 10 : 8),
                 Expanded(
-                  child: ElevatedButton.icon(
-                    icon: Icon(Icons.cancel),
-                    label: const Text('Cancel'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colorScheme.error,
-                      foregroundColor: colorScheme.onError,
+                  child: Text(
+                    DateFormat('MMM dd, yyyy - HH:mm').format(appointment.startAt),
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: isTablet ? 16 : 14,
                     ),
-                    onPressed: onCancel,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: isTablet ? 12 : 8),
+            Row(
+              children: [
+                Icon(
+                  Icons.attach_money, 
+                  size: isTablet ? 18 : 16, 
+                  color: Colors.grey[600]
+                ),
+                SizedBox(width: isTablet ? 10 : 8),
+                Expanded(
+                  child: Text(
+                    '\$${appointment.totalPrice.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontWeight: FontWeight.bold,
+                      fontSize: isTablet ? 16 : 14,
+                    ),
                   ),
                 ),
               ],

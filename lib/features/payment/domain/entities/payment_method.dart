@@ -18,4 +18,30 @@ class PaymentMethod {
     required this.expiryYear,
     required this.isDefault,
   });
+
+  factory PaymentMethod.fromJson(Map<String, dynamic> json) {
+    return PaymentMethod(
+      id: json['id'] ?? '',
+      type: json['type'] ?? 'card',
+      last4: json['last4'] ?? '',
+      brand: json['brand'] ?? '',
+      holderName: json['holderName'] ?? '',
+      expiryMonth: json['expiryMonth'] ?? '',
+      expiryYear: json['expiryYear'] ?? '',
+      isDefault: json['isDefault'] ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'type': type,
+      'last4': last4,
+      'brand': brand,
+      'holderName': holderName,
+      'expiryMonth': expiryMonth,
+      'expiryYear': expiryYear,
+      'isDefault': isDefault,
+    };
+  }
 } 

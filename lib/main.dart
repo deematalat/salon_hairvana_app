@@ -1,26 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'features/splash/presentation/screens/splash_screen.dart';
+import 'core/widgets/error_boundary.dart';
 import 'core/services/theme_service.dart';
+import 'core/services/auth_handler.dart';
+import 'core/services/stripe_service.dart';
+import 'features/splash/presentation/screens/splash_screen.dart';
+import 'features/auth/presentation/screens/login_screen.dart';
 
-final darkModeProvider = StateProvider<bool>((ref) => false);
+// Global providers
+final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, AppThemeMode>((ref) {
+  return ThemeModeNotifier();
+});
+
+class ThemeModeNotifier extends StateNotifier<AppThemeMode> {
+  ThemeModeNotifier() : super(AppThemeMode.system) {
+    _loadThemeMode();
+  }
+
+  Future<void> _loadThemeMode() async {
+    final savedMode = await ThemeService.loadThemeMode();
+    state = savedMode;
+  }
+
+  Future<void> setThemeMode(AppThemeMode mode) async {
+    await ThemeService.saveThemeMode(mode);
+    state = mode;
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Initialize shared preferences
-  await SharedPreferences.getInstance();
+  // Initialize Stripe
+  await StripeService.init();
   
-  // Load saved dark mode preference
-  final savedDarkMode = await ThemeService.loadDarkModePreference();
-  
-  runApp(ProviderScope(
-    overrides: [
-      darkModeProvider.overrideWith((ref) => savedDarkMode),
-    ],
-    child: const HairvanaApp(),
-  ));
+  runApp(
+    const ProviderScope(
+      child: HairvanaApp(),
+    ),
+  );
 }
 
 class HairvanaApp extends ConsumerWidget {
@@ -28,74 +46,117 @@ class HairvanaApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDarkMode = ref.watch(darkModeProvider);
-    return MaterialApp(
-      title: 'Hairvana Salon',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primarySwatch: Colors.purple,
-        fontFamily: 'Montserrat',
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: const Color(0xFFF8F3FA),
-        cardColor: Colors.white,
-        textTheme: const TextTheme(
-          bodyLarge: TextStyle(color: Colors.black87),
-          bodyMedium: TextStyle(color: Colors.black87),
-          bodySmall: TextStyle(color: Colors.black54),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black87,
-          elevation: 0,
-        ),
-      ),
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        primarySwatch: Colors.purple,
-        fontFamily: 'Montserrat',
-        scaffoldBackgroundColor: const Color(0xFF18122B),
-        cardColor: const Color(0xFF232042),
-        textTheme: const TextTheme(
-          bodyLarge: TextStyle(color: Colors.white),
-          bodyMedium: TextStyle(color: Colors.white),
-          bodySmall: TextStyle(color: Color(0xFFBDBDBD)),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF232042),
-          foregroundColor: Colors.white,
-          elevation: 0,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: const Color(0xFF232042),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
-            borderSide: BorderSide(color: Color(0xFFB16CEA)),
+    final themeMode = ref.watch(themeModeProvider);
+    
+    return ErrorBoundary(
+      onError: () {
+        // Log the error and potentially send to analytics
+        // Error handling for production
+      },
+      child: MaterialApp(
+        navigatorKey: AuthHandler.navigatorKey,
+        title: 'Hairvana Salon Manager',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          primarySwatch: Colors.purple,
+          fontFamily: 'Montserrat',
+          brightness: Brightness.light,
+          scaffoldBackgroundColor: Colors.grey[50],
+          cardColor: Colors.white,
+          textTheme: const TextTheme(
+            bodyLarge: TextStyle(color: Colors.black87),
+            bodyMedium: TextStyle(color: Colors.black87),
+            bodySmall: TextStyle(color: Colors.black54),
           ),
-          hintStyle: const TextStyle(color: Color(0xFFBDBDBD)),
-          labelStyle: const TextStyle(color: Colors.white),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Colors.white,
+            foregroundColor: Colors.black87,
+            elevation: 0,
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: Colors.white,
+            border: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(8)),
+              borderSide: BorderSide(color: Colors.grey),
+            ),
+            hintStyle: const TextStyle(color: Colors.black54),
+            labelStyle: const TextStyle(color: Colors.black87),
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.purple,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.purple,
+              side: const BorderSide(color: Colors.purple),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+          switchTheme: SwitchThemeData(
+            thumbColor: MaterialStateProperty.all(Colors.purple),
+            trackColor: MaterialStateProperty.all(Colors.purple.withOpacity(0.3)),
+          ),
         ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.purpleAccent,
+        darkTheme: ThemeData(
+          brightness: Brightness.dark,
+          primarySwatch: Colors.purple,
+          fontFamily: 'Montserrat',
+          scaffoldBackgroundColor: const Color(0xFF121212),
+          cardColor: const Color(0xFF1E1E1E),
+          textTheme: const TextTheme(
+            bodyLarge: TextStyle(color: Colors.white),
+            bodyMedium: TextStyle(color: Colors.white),
+            bodySmall: TextStyle(color: Colors.white70),
+          ),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Color(0xFF1E1E1E),
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            elevation: 0,
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFF2A2A2A),
+            border: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(8)),
+              borderSide: BorderSide(color: Colors.grey),
+            ),
+            hintStyle: const TextStyle(color: Colors.white70),
+            labelStyle: const TextStyle(color: Colors.white),
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.purple,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.purple,
+              side: const BorderSide(color: Colors.purple),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+          switchTheme: SwitchThemeData(
+            thumbColor: MaterialStateProperty.all(Colors.purple),
+            trackColor: MaterialStateProperty.all(Colors.purple.withOpacity(0.3)),
           ),
         ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.purpleAccent,
-            side: const BorderSide(color: Colors.purpleAccent),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        switchTheme: SwitchThemeData(
-          thumbColor: WidgetStateProperty.all(Colors.purpleAccent),
-          trackColor: WidgetStateProperty.all(Colors.purple),
-        ),
+        themeMode: _getThemeMode(themeMode, context),
+        home: const SplashScreen(),
       ),
-      themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: const SplashScreen(),
     );
+  }
+
+  ThemeMode _getThemeMode(AppThemeMode userThemeMode, BuildContext context) {
+    if (userThemeMode == AppThemeMode.system) {
+      return ThemeService.isSystemDarkMode(context) ? ThemeMode.dark : ThemeMode.light;
+    }
+    return userThemeMode == AppThemeMode.dark ? ThemeMode.dark : ThemeMode.light;
   }
 }

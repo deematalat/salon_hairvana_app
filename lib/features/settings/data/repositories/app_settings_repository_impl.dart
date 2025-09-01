@@ -13,6 +13,6 @@ class AppSettingsRepositoryImpl implements AppSettingsRepository {
   @override
   Future<void> saveAppSettings(AppSettings appSettings) async {
     // In a real app, this would save to a database or shared preferences.
-    print('Saving app settings: dark mode is ${appSettings.darkMode}');
+    // Settings saved successfully
   }
 } 

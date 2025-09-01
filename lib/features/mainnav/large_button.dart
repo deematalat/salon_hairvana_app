@@ -2,37 +2,65 @@ import 'package:flutter/material.dart';
 
 class LargeButton extends StatelessWidget {
   final String text;
-  final VoidCallback onPressed;
   final IconData icon;
+  final VoidCallback? onTap;
+  final Color? backgroundColor;
+  final Color? textColor;
+  final Color? iconColor;
 
   const LargeButton({
-    Key? key,
+    super.key,
     required this.text,
-    required this.onPressed,
     required this.icon,
-  }) : super(key: key);
+    this.onTap,
+    this.backgroundColor,
+    this.textColor,
+    this.iconColor,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
-      child: ElevatedButton.icon(
-        icon: Icon(icon, size: 24),
-        label: Text(
-          text,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+    final theme = Theme.of(context);
+    final isDarkMode = theme.brightness == Brightness.dark;
+
+    final effectiveBackgroundColor = backgroundColor ?? theme.colorScheme.primary;
+    final effectiveTextColor = textColor ?? Colors.white;
+    final effectiveIconColor = iconColor ?? Colors.white;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 56,
+        decoration: BoxDecoration(
+          color: effectiveBackgroundColor,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: effectiveBackgroundColor.withOpacity(0.3),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.purpleAccent,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          elevation: 0,
-          textStyle: const TextStyle(letterSpacing: 1.1),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              color: effectiveIconColor,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              text,
+              style: TextStyle(
+                color: effectiveTextColor,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
-        onPressed: onPressed,
       ),
     );
   }

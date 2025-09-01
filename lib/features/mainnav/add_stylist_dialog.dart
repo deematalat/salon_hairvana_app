@@ -11,7 +11,6 @@ class _AddStylistDialogState extends State<AddStylistDialog> {
   final nameController = TextEditingController();
   final specializationController = TextEditingController();
   final bioController = TextEditingController();
-  final avatarController = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
@@ -52,8 +51,6 @@ class _AddStylistDialogState extends State<AddStylistDialog> {
               _buildField('Specialization', specializationController),
               const SizedBox(height: 12),
               _buildField('Bio', bioController, maxLines: 3),
-              const SizedBox(height: 12),
-              _buildField('Avatar URL', avatarController),
               const SizedBox(height: 28),
               SizedBox(
                 width: double.infinity,

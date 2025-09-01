@@ -1,223 +1,317 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../widgets/appointment_card.dart';
 import '../providers/appointment_provider.dart';
+import '../widgets/appointment_card.dart';
+import '../../domain/entities/appointment.dart';
+import '../../../../core/utils/logger.dart';
 
-class AppointmentsScreen extends ConsumerWidget {
+class AppointmentsScreen extends ConsumerStatefulWidget {
   const AppointmentsScreen({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final appointmentState = ref.watch(appointmentNotifierProvider);
+  ConsumerState<AppointmentsScreen> createState() => _AppointmentsScreenState();
+}
 
-    return Scaffold(
-      backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body: DefaultTabController(
-        length: 3,
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-                children: [
-                  // Gradient Header
-                  Container(
-                    margin: const EdgeInsets.only(top: 16, bottom: 16),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFB16CEA), Color(0xFFFF6FB5)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.auto_awesome, color: Colors.white, size: 36),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Hairvana', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22)),
-                              const SizedBox(height: 2),
-                              Text('Salon Manager', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70, fontSize: 15)),
-                            ],
-                          ),
-                        ),
-                        // Switch button removed
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4, bottom: 8),
-                    child: Text(
-                      'Appointments',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 24),
-                    ),
-                  ),
-                  // Custom TabBar
-                  _CustomTabBar(),
-                  // TabBarView content
-                  SizedBox(
-                    height: 420, // Adjust as needed for your content
-                    child: TabBarView(
-                      children: [
-                        // Upcoming
-                        ListView(
-                          padding: EdgeInsets.zero,
-                          children: appointmentState.upcomingAppointments
-                              .map((app) => AppointmentCard(
-                                    appointment: app,
-                                    onReschedule: () => _showRescheduleDialog(context),
-                                    onCancel: () => _showCancelDialog(context),
-                                  ))
-                              .toList(),
-                        ),
-                        // Past
-                        ListView(
-                          padding: EdgeInsets.zero,
-                          children: appointmentState.pastAppointments
-                              .map((app) => AppointmentCard(
-                                    appointment: app,
-                                    onReschedule: () => _showRescheduleDialog(context),
-                                    onCancel: () => _showCancelDialog(context),
-                                  ))
-                              .toList(),
-                        ),
-                        // Requests
-                        Center(
-                          child: Text(
-                            appointmentState.appointmentRequests.isEmpty
-                                ? 'No requests'
-                                : '${appointmentState.appointmentRequests.length} requests',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 80),
-                ],
+class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
+    with TickerProviderStateMixin {
+  late TabController _tabController;
+  bool _hasShownError = false;
+  bool _hasShownSuccess = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    
+    // Load appointments after the widget is built
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Logger.info('AppointmentsScreen: Loading appointments...');
+      ref.read(appointmentNotifierProvider.notifier).loadAppointments();
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appointmentState = ref.watch(appointmentNotifierProvider);
+    final isTablet = MediaQuery.of(context).size.width > 600;
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
+    Logger.info('AppointmentsScreen: Building UI');
+    Logger.info('- Upcoming appointments: ${appointmentState.upcomingAppointments.length}');
+    Logger.info('- Past appointments: ${appointmentState.pastAppointments.length}');
+    Logger.info('- Request appointments: ${appointmentState.requestAppointments.length}');
+    Logger.info('- Is loading: ${appointmentState.isLoading}');
+    Logger.info('- Error: ${appointmentState.error}');
+
+    // Show error message if there's an error
+    if (appointmentState.error != null && !_hasShownError) {
+      _hasShownError = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(appointmentState.error!),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 4),
+              action: SnackBarAction(
+                label: 'Dismiss',
+                textColor: Colors.white,
+                onPressed: () {
+                  ref.read(appointmentNotifierProvider.notifier).clearError();
+                  _hasShownError = false;
+                },
               ),
             ),
-          ],
+          );
+        }
+      });
+    }
+
+    // Show success message if there's a success message
+    if (appointmentState.successMessage != null && !_hasShownSuccess) {
+      _hasShownSuccess = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(appointmentState.successMessage!),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 3),
+              action: SnackBarAction(
+                label: 'Dismiss',
+                textColor: Colors.white,
+                onPressed: () {
+                  ref.read(appointmentNotifierProvider.notifier).clearSuccessMessage();
+                  _hasShownSuccess = false;
+                },
+              ),
+            ),
+          );
+        }
+      });
+    }
+
+    // Reset flags when messages are cleared
+    if (appointmentState.error == null) {
+      _hasShownError = false;
+    }
+    if (appointmentState.successMessage == null) {
+      _hasShownSuccess = false;
+    }
+
+    return Scaffold(
+      backgroundColor: isDarkMode ? const Color(0xFF0A0A0A) : const Color(0xFFF8F9FA),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            // Refresh appointments data
+            await ref.read(appointmentNotifierProvider.notifier).loadAppointments();
+          },
+          child: Column(
+            children: [
+              // Header
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isTablet ? 24 : 16,
+                  vertical: 16,
+                ),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF667eea),
+                      Color(0xFF764ba2),
+                      Color(0xFFf093fb),
+                      Color(0xFFf5576c),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF667eea).withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today,
+                      color: Colors.white,
+                      size: isTablet ? 32 : 28,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Appointments',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: isTablet ? 28 : 24,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'Manage your salon appointments',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.9),
+                              fontSize: isTablet ? 16 : 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () {
+                        ref.read(appointmentNotifierProvider.notifier).loadAppointments();
+                      },
+                      icon: Icon(
+                        Icons.refresh,
+                        color: Colors.white,
+                        size: isTablet ? 28 : 24,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Tab Bar
+              Container(
+                color: isDarkMode ? const Color(0xFF1A1A1A) : Colors.white,
+                child: TabBar(
+                  controller: _tabController,
+                  labelColor: const Color(0xFFB16CEA),
+                  unselectedLabelColor: isDarkMode ? Colors.white70 : Colors.black54,
+                  indicatorColor: const Color(0xFFB16CEA),
+                  indicatorWeight: 3,
+                  labelStyle: TextStyle(
+                    fontSize: isTablet ? 16 : 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  unselectedLabelStyle: TextStyle(
+                    fontSize: isTablet ? 16 : 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  tabs: const [
+                    Tab(text: 'Upcoming'),
+                    Tab(text: 'Past'),
+                    Tab(text: 'Requests'),
+                  ],
+                ),
+              ),
+
+              // Tab Content
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    // Upcoming Appointments
+                    _buildAppointmentsList(
+                      appointmentState.upcomingAppointments,
+                      'No upcoming appointments',
+                      Icons.schedule,
+                      isTablet,
+                      isDarkMode,
+                      isRequest: false,
+                    ),
+                    
+                    // Past Appointments
+                    _buildAppointmentsList(
+                      appointmentState.pastAppointments,
+                      'No past appointments',
+                      Icons.history,
+                      isTablet,
+                      isDarkMode,
+                      isRequest: false,
+                    ),
+                    
+                    // Appointment Requests
+                    _buildAppointmentsList(
+                      appointmentState.requestAppointments,
+                      'No appointment requests',
+                      Icons.pending_actions,
+                      isTablet,
+                      isDarkMode,
+                      isRequest: true,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  static void _showRescheduleDialog(BuildContext context) async {
-    DateTime? selectedDate = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
-    if (selectedDate != null) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Reschedule Appointment'),
-          content: Text('Selected date: ${selectedDate.toLocal()}'.split(' ')[0]),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
+  Widget _buildAppointmentsList(
+    List<Appointment> appointments,
+    String emptyMessage,
+    IconData emptyIcon,
+    bool isTablet,
+    bool isDarkMode,
+    {required bool isRequest}
+  ) {
+    Logger.info('Building appointments list:');
+    Logger.info('- isRequest: $isRequest');
+    Logger.info('- appointments length: ${appointments.length}');
+    Logger.info('- emptyMessage: $emptyMessage');
+    
+    if (appointments.isEmpty) {
+      Logger.info('No appointments found, showing empty state');
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              emptyIcon,
+              size: isTablet ? 80 : 64,
+              color: isDarkMode ? Colors.white54 : Colors.black38,
             ),
-            ElevatedButton(
-              onPressed: () {
-                // TODO: Save new date logic
-                Navigator.of(context).pop();
-              },
-              child: const Text('Confirm'),
+            const SizedBox(height: 16),
+            Text(
+              emptyMessage,
+              style: TextStyle(
+                fontSize: isTablet ? 20 : 18,
+                fontWeight: FontWeight.w600,
+                color: isDarkMode ? Colors.white : Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Check back later for new appointments',
+              style: TextStyle(
+                fontSize: isTablet ? 16 : 14,
+                color: isDarkMode ? Colors.white70 : Colors.black54,
+              ),
             ),
           ],
         ),
       );
     }
-  }
 
-  static void _showCancelDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cancel Appointment'),
-        content: const Text('Are you sure you want to cancel this appointment?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('No'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () {
-              // TODO: Cancel logic here
-              Navigator.of(context).pop();
-            },
-            child: const Text('Yes, Cancel'),
-          ),
-        ],
-      ),
+    Logger.info('Building list with ${appointments.length} appointments');
+    return ListView.builder(
+      padding: EdgeInsets.all(isTablet ? 24 : 16),
+      itemCount: appointments.length,
+      itemBuilder: (context, index) {
+        final appointment = appointments[index];
+        Logger.info('Building appointment card ${index + 1}: ID=${appointment.id}, Status=${appointment.status}');
+        return AppointmentCard(
+          appointment: appointment,
+          isRequest: isRequest,
+        );
+      },
     );
   }
-}
 
-class _CustomTabBar extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tabController = DefaultTabController.of(context);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 12),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withOpacity(0.1),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: TabBar(
-        controller: tabController,
-        indicator: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Colors.purple, Colors.pinkAccent],
-          ),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.pinkAccent.withOpacity(0.15),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        indicatorColor: Colors.transparent,
-        indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
-        unselectedLabelColor: theme.textTheme.bodyLarge?.color,
-        labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        tabs: const [
-          Tab(text: 'Upcoming'),
-          Tab(text: 'Past'),
-          Tab(text: 'Requests'),
-        ],
-      ),
-    );
-  }
 } 

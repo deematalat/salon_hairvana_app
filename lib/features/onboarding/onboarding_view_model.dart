@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import '../auth/sign_in_screen.dart';
+import '../auth/presentation/screens/sign_in_screen.dart';
+import '../salon_owner/presentation/screens/salon_selection_screen.dart';
+import '../../core/services/secure_storage_service.dart';
 
 final onboardingViewModelProvider =
     ChangeNotifierProvider((ref) => OnboardingViewModel());
@@ -68,10 +70,22 @@ class OnboardingViewModel extends ChangeNotifier {
     }
   }
 
-  void onGetStarted(BuildContext context) {
-    Navigator.of(context, rootNavigator: true).pushReplacement(
-      MaterialPageRoute(builder: (_) => const SignInScreen()),
-    );
+  Future<void> onGetStarted(BuildContext context) async {
+    try {
+      // Mark onboarding as completed
+      await SecureStorageService.saveOnboardingCompleted(true);
+      
+      // Navigate to sign-in screen for new users
+      // Users need to sign in first before they can access salon selection
+      Navigator.of(context, rootNavigator: true).pushReplacement(
+        MaterialPageRoute(builder: (_) => const SignInScreen()),
+      );
+    } catch (e) {
+      // Fallback to sign in screen if there's an error
+      Navigator.of(context, rootNavigator: true).pushReplacement(
+        MaterialPageRoute(builder: (_) => const SignInScreen()),
+      );
+    }
   }
 
   void onIndicatorTapped(int index) {

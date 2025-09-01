@@ -78,7 +78,9 @@ class OnboardingScreen extends ConsumerWidget {
                   Expanded(
                     child: GestureDetector(
                       onTap: viewModel.isLastPage
-                          ? () => viewModel.onGetStarted(context)
+                          ? () async {
+                              await viewModel.onGetStarted(context);
+                            }
                           : viewModel.onNext,
                       child: Container(
                         height: 48,

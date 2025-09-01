@@ -6,92 +6,218 @@ import '../../domain/entities/salon_info.dart';
 import '../../domain/entities/app_settings.dart';
 import '../providers/settings_provider.dart';
 import '../../../subscriptions/presentation/screens/subscriptions_screen.dart';
+import '../../../subscriptions/presentation/screens/billing_history_screen.dart';
+import '../../../subscriptions/presentation/screens/subscription_usage_screen.dart';
+import '../../../subscriptions/presentation/screens/manage_subscription_screen.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/screens/sign_in_screen.dart';
+import '../../../salon_owner/presentation/screens/create_salon_screen.dart';
+import '../../../salon_owner/presentation/screens/salon_selection_screen.dart';
+import '../../../salon_owner/presentation/widgets/salon_selector_dialog.dart';
+import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
+import '../../../../core/models/shared_models.dart';
+import '../../../mainnav/mainnav_screen.dart';
+import '../../../../core/services/auth_handler.dart';
+import '../widgets/address_management_card.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Load salon owner data when screen opens
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settingsState = ref.watch(settingsNotifierProvider);
+    final salonOwnerState = ref.watch(salonOwnerProvider);
+    
+    // Get the current salon info from salon owner data
+    final currentSalon = salonOwnerState.selectedSalon;
+    final salonInfo = currentSalon != null ? SalonInfo(
+      id: currentSalon.id,
+      name: currentSalon.name,
+      email: currentSalon.email,
+      phone: currentSalon.phone,
+      ownerId: currentSalon.ownerId,
+      status: currentSalon.status,
+      joinDate: currentSalon.joinDate.toIso8601String(),
+      hours: currentSalon.hours is List ? List<String>.from(currentSalon.hours) : [],
+      images: currentSalon.gallery,
+      createdAt: currentSalon.joinDate.toIso8601String(),
+      updatedAt: currentSalon.joinDate.toIso8601String(),
+      location: currentSalon.location,
+      website: currentSalon.website,
+      description: currentSalon.description,
+      businessLicense: currentSalon.businessLicense,
+      taxId: currentSalon.taxId,
+    ) : settingsState.salonInfo;
     
     return Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-        children: [
-          // Gradient Header
-          Container(
-            margin: const EdgeInsets.only(top: 16, bottom: 16),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: const LinearGradient(
-                colors: [Color(0xFFB16CEA), Color(0xFFFF6FB5)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.auto_awesome, color: Colors.white, size: 36),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Hairvana', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22)),
-                      const SizedBox(height: 2),
-                      Text('Salon Manager', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70, fontSize: 15)),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            // Refresh settings and salon owner data
+            await ref.read(settingsNotifierProvider.notifier).loadSettings();
+            await ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
+          },
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+            children: [
+              // Header
+              Container(
+                margin: const EdgeInsets.only(top: 16, bottom: 16),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF667eea),
+                      Color(0xFF764ba2),
+                      Color(0xFFf093fb),
+                      Color(0xFFf5576c),
                     ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF667eea).withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.logout, color: Colors.white, size: 28),
-                  onPressed: () {
-                    Navigator.of(context).popUntil((route) => route.isFirst);
-                  },
-                  tooltip: 'Logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.settings, color: Colors.white, size: 36),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Settings', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22)),
+                          const SizedBox(height: 2),
+                          Text('Manage your preferences', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70, fontSize: 15)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.logout, color: Colors.white, size: 28),
+                      onPressed: () async {
+                        // Show confirmation dialog
+                        final shouldLogout = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('Logout'),
+                            content: const Text('Are you sure you want to logout?'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(false),
+                                child: const Text('Cancel'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(true),
+                                child: const Text('Logout'),
+                              ),
+                            ],
+                          ),
+                        );
+                        
+                        if (shouldLogout == true) {
+                          // Use the auth handler to properly logout
+                          await AuthHandler().logout();
+                        }
+                      },
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          // Title
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              'Salon Settings',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 26),
-            ),
-          ),
-          _SalonInfoCard(salonInfo: settingsState.salonInfo),
-          _BankCryptoCard(),
-          _AppSettingsCard(appSettings: settingsState.appSettings),
-          _ManageSalonCard(),
-          _SubscriptionPlansCard(),
-          const SizedBox(height: 80),
-        ],
+              ),
+              // Title
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 8),
+                child: Text(
+                  'Salon Settings',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 26),
+                ),
+              ),
+            _SalonInfoCard(salonInfo: salonInfo),
+            const AddressManagementCard(),
+            _BankCryptoCard(),
+            _AppSettingsCard(appSettings: settingsState.appSettings),
+            _ManageSalonCard(),
+            _SubscriptionPlansCard(),
+            _SubscriptionManagementCard(),
+            const SizedBox(height: 80),
+          ],
+        ),
       ),
-    );
+    ));
   }
 }
 
-class _SalonInfoCard extends ConsumerWidget {
+class _SalonInfoCard extends ConsumerStatefulWidget {
   final SalonInfo salonInfo;
   const _SalonInfoCard({required this.salonInfo});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final nameController = TextEditingController(text: salonInfo.name);
-    final addressController = TextEditingController(text: salonInfo.address);
-    final logoUrlController = TextEditingController(text: salonInfo.logoUrl);
-    
+  ConsumerState<_SalonInfoCard> createState() => _SalonInfoCardState();
+}
+
+class _SalonInfoCardState extends ConsumerState<_SalonInfoCard> {
+  bool _isEditing = false;
+  late TextEditingController nameController;
+  late TextEditingController emailController;
+  late TextEditingController phoneController;
+  late TextEditingController websiteController;
+  late TextEditingController descriptionController;
+  late TextEditingController businessLicenseController;
+  late TextEditingController taxIdController;
+  late TextEditingController locationController;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeControllers();
+  }
+
+  void _initializeControllers() {
+    nameController = TextEditingController(text: widget.salonInfo.name);
+    emailController = TextEditingController(text: widget.salonInfo.email);
+    phoneController = TextEditingController(text: widget.salonInfo.phone);
+    websiteController = TextEditingController(text: widget.salonInfo.website ?? '');
+    descriptionController = TextEditingController(text: widget.salonInfo.description ?? '');
+    businessLicenseController = TextEditingController(text: widget.salonInfo.businessLicense ?? '');
+    taxIdController = TextEditingController(text: widget.salonInfo.taxId ?? '');
+    locationController = TextEditingController(text: widget.salonInfo.location ?? '');
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    phoneController.dispose();
+    websiteController.dispose();
+    descriptionController.dispose();
+    businessLicenseController.dispose();
+    taxIdController.dispose();
+    locationController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(20),
@@ -109,41 +235,127 @@ class _SalonInfoCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Salon Information', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-          const SizedBox(height: 18),
-          const Text('Salon Name', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          TextField(controller: nameController),
-          const SizedBox(height: 14),
-          const Text('Address', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          TextField(controller: addressController),
-          const SizedBox(height: 14),
-          const Text('Logo URL', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          TextField(controller: logoUrlController),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                final newInfo = SalonInfo(
-                  name: nameController.text,
-                  address: addressController.text,
-                  logoUrl: logoUrlController.text,
-                );
-                ref.read(settingsNotifierProvider.notifier).saveSalonInfo(newInfo);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.purpleAccent,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Salon Information', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+              IconButton(
+                onPressed: () {
+                  setState(() {
+                    if (_isEditing) {
+                      // Cancel editing - reset controllers
+                      _initializeControllers();
+                    }
+                    _isEditing = !_isEditing;
+                  });
+                },
+                icon: Icon(_isEditing ? Icons.close : Icons.edit, color: Colors.purple),
+                tooltip: _isEditing ? 'Cancel' : 'Edit',
               ),
-              child: const Text('Save Info', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            ),
+            ],
           ),
+          const SizedBox(height: 18),
+          _buildInfoRow('Salon Name', widget.salonInfo.name, nameController),
+          _buildInfoRow('Email', widget.salonInfo.email, emailController, keyboardType: TextInputType.emailAddress),
+          _buildInfoRow('Phone', widget.salonInfo.phone, phoneController, keyboardType: TextInputType.phone),
+          _buildInfoRow('Location', widget.salonInfo.location ?? 'Not set', locationController),
+          _buildInfoRow('Website', widget.salonInfo.website ?? 'Not set', websiteController, keyboardType: TextInputType.url),
+          _buildInfoRow('Description', widget.salonInfo.description ?? 'Not set', descriptionController, maxLines: 3),
+          _buildInfoRow('Business License', widget.salonInfo.businessLicense ?? 'Not set', businessLicenseController),
+          _buildInfoRow('Tax ID', widget.salonInfo.taxId ?? 'Not set', taxIdController),
+          if (_isEditing) ...[
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () async {
+                  final newInfo = widget.salonInfo.copyWith(
+                    name: nameController.text,
+                    email: emailController.text,
+                    phone: phoneController.text,
+                    location: locationController.text.isEmpty ? null : locationController.text,
+                    website: websiteController.text.isEmpty ? null : websiteController.text,
+                    description: descriptionController.text.isEmpty ? null : descriptionController.text,
+                    businessLicense: businessLicenseController.text.isEmpty ? null : businessLicenseController.text,
+                    taxId: taxIdController.text.isEmpty ? null : taxIdController.text,
+                  );
+                  
+                  try {
+                    await ref.read(settingsNotifierProvider.notifier).saveSalonInfo(newInfo);
+                    setState(() {
+                      _isEditing = false;
+                    });
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Salon information updated successfully!'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to update salon information: ${e.toString()}'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.purpleAccent,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value, TextEditingController controller, {
+    TextInputType? keyboardType,
+    int maxLines = 1,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        if (_isEditing)
+          TextField(
+            controller: controller,
+            keyboardType: keyboardType,
+            maxLines: maxLines,
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+          )
+        else
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.grey[300]!),
+            ),
+            child: Text(
+              value,
+              style: TextStyle(
+                color: value == 'Not set' ? Colors.grey[600] : Colors.black87,
+                fontStyle: value == 'Not set' ? FontStyle.italic : FontStyle.normal,
+              ),
+            ),
+          ),
+        const SizedBox(height: 14),
+      ],
     );
   }
 }
@@ -216,6 +428,8 @@ class _AppSettingsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currentThemeMode = ref.watch(themeModeProvider);
+    
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(20),
@@ -254,31 +468,75 @@ class _AppSettingsCard extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.bold)),
-              Switch(
-                value: appSettings.darkMode,
-                onChanged: (value) async {
-                  ref.read(settingsNotifierProvider.notifier).saveAppSettings(
-                        AppSettings(pushNotifications: appSettings.pushNotifications, darkMode: value),
-                      );
-                  ref.read(darkModeProvider.notifier).state = value;
-                  
-                  // Save dark mode preference
-                  await ThemeService.saveDarkModePreference(value);
+              const Text('Theme Mode', style: TextStyle(fontWeight: FontWeight.bold)),
+              DropdownButton<AppThemeMode>(
+                value: currentThemeMode,
+                onChanged: (AppThemeMode? newMode) async {
+                  if (newMode != null) {
+                    await ref.read(themeModeProvider.notifier).setThemeMode(newMode);
+                    
+                    // Update app settings to maintain backward compatibility
+                    final isDarkMode = ThemeService.shouldUseDarkMode(newMode, context);
+                    ref.read(settingsNotifierProvider.notifier).saveAppSettings(
+                          AppSettings(pushNotifications: appSettings.pushNotifications, darkMode: isDarkMode),
+                        );
+                  }
                 },
-                activeColor: Colors.purple,
+                items: const [
+                  DropdownMenuItem(
+                    value: AppThemeMode.system,
+                    child: Text('System'),
+                  ),
+                  DropdownMenuItem(
+                    value: AppThemeMode.light,
+                    child: Text('Light'),
+                  ),
+                  DropdownMenuItem(
+                    value: AppThemeMode.dark,
+                    child: Text('Dark'),
+                  ),
+                ],
+                underline: Container(),
+                icon: const Icon(Icons.arrow_drop_down, color: Colors.purple),
+                dropdownColor: Theme.of(context).cardColor,
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                  fontSize: 16,
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _getThemeDescription(currentThemeMode, context),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+            ),
           ),
         ],
       ),
     );
   }
+
+  String _getThemeDescription(AppThemeMode themeMode, BuildContext context) {
+    switch (themeMode) {
+      case AppThemeMode.system:
+        final isSystemDark = ThemeService.isSystemDarkMode(context);
+        return 'Follows your device setting (${isSystemDark ? 'Dark' : 'Light'} mode)';
+      case AppThemeMode.light:
+        return 'Always uses light mode';
+      case AppThemeMode.dark:
+        return 'Always uses dark mode';
+    }
+  }
 }
 
-class _ManageSalonCard extends StatelessWidget {
+class _ManageSalonCard extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final salonOwnerState = ref.watch(salonOwnerProvider);
+    final hasMultipleSalons = (salonOwnerState.salonOwner?.salons.length ?? 0) > 1;
+    
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(20),
@@ -298,39 +556,84 @@ class _ManageSalonCard extends StatelessWidget {
         children: [
           const Text('Manage Salon', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
           const SizedBox(height: 18),
+          
+          // Create New Salon Button
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: ElevatedButton.icon(
               onPressed: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ManageStylistsScreen()),
+                  MaterialPageRoute(builder: (_) => const CreateSalonScreen()),
                 );
               },
+              icon: const Icon(Icons.add_business),
+              label: const Text('Create New Salon'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.purpleAccent,
+                backgroundColor: const Color(0xFFB16CEA),
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text('View All Stylists', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ),
           ),
+          
+          // Switch Salon Button (only show if multiple salons)
+          if (hasMultipleSalons) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    barrierDismissible: true,
+                    builder: (context) => SalonSelectorDialog(
+                      onSalonSelected: () {
+                        // Refresh the UI after salon selection
+                        ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
+                        // Navigate to main navigation screen
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const MainNavScreen()),
+                          (route) => false, // Remove all previous routes
+                        );
+                      },
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Switch Salon'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4CAF50),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+          ],
+          
+          // Manage All Salons Button
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: ElevatedButton.icon(
               onPressed: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ManageServicesScreen()),
+                  MaterialPageRoute(builder: (_) => const SalonSelectionScreen()),
                 );
               },
+              icon: const Icon(Icons.list),
+              label: const Text('Manage All Salons'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.purpleAccent,
+                backgroundColor: const Color(0xFF2196F3),
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text('View All Services', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ),
           ),
+          
+
         ],
       ),
     );
@@ -408,26 +711,120 @@ class _SubscriptionPlansCard extends StatelessWidget {
   }
 }
 
-class ManageStylistsScreen extends StatelessWidget {
-  const ManageStylistsScreen({Key? key}) : super(key: key);
-
+class _SubscriptionManagementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('All Stylists')),
-      body: const Center(child: Text('List of all stylists will be shown here.')),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).colorScheme.primary.withOpacity(0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.analytics,
+                color: Theme.of(context).colorScheme.primary,
+                size: 24,
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Subscription Management',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Manage your subscription and view usage statistics',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
+            ),
+          ),
+          const SizedBox(height: 18),
+          
+          // Billing History Button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const BillingHistoryScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.receipt_long),
+              label: const Text('Billing History'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4CAF50),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          
+          // Usage Statistics Button
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const SubscriptionUsageScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.analytics),
+              label: const Text('Usage Statistics'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2196F3),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          
+          // Subscription Dashboard Button
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ManageSubscriptionScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.dashboard),
+              label: const Text('Subscription Dashboard'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF9C27B0),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class ManageServicesScreen extends StatelessWidget {
-  const ManageServicesScreen({Key? key}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('All Services')),
-      body: const Center(child: Text('List of all services will be shown here.')),
-    );
-  }
-} 
+ 

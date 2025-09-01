@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/payment_provider.dart';
 import '../widgets/payment_form.dart';
 import '../../../subscriptions/domain/entities/salon_subscription.dart';
+import '../../../subscriptions/presentation/screens/subscriptions_screen.dart';
 
 class PaymentScreen extends ConsumerStatefulWidget {
   final SalonSubscription plan;
@@ -379,12 +380,28 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           ],
         ),
         actions: [
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop(); // Go back to subscriptions screen
-            },
-            child: const Text('Continue'),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).pop(); // Go back to previous screen
+                },
+                child: const Text('Return to Home'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(
+                      builder: (context) => const SubscriptionsScreen(),
+                    ),
+                  );
+                },
+                child: const Text('Manage Subscription'),
+              ),
+            ],
           ),
         ],
       ),
