@@ -6,6 +6,7 @@ class CurrentSalonSubscription {
   final String status;
   final String amount;
   final SubscriptionUsage usage;
+  final String? note;
 
   const CurrentSalonSubscription({
     required this.id,
@@ -15,6 +16,7 @@ class CurrentSalonSubscription {
     required this.status,
     required this.amount,
     required this.usage,
+    this.note,
   });
 
   factory CurrentSalonSubscription.fromJson(Map<String, dynamic> json) {
@@ -26,6 +28,7 @@ class CurrentSalonSubscription {
       status: json['status'] ?? '',
       amount: json['amount'] ?? '0.00',
       usage: SubscriptionUsage.fromJson(json['usage'] ?? {}),
+      note: json['note'],
     );
   }
 
@@ -38,6 +41,7 @@ class CurrentSalonSubscription {
       'status': status,
       'amount': amount,
       'usage': usage.toJson(),
+      'note': note,
     };
   }
 
@@ -110,150 +114,148 @@ class SubscriptionPlanDetails {
 }
 
 class SubscriptionLimits {
-  final dynamic staff;  // Can be int or string
-  final dynamic bookings;  // Can be int or string
-  final dynamic locations;  // Can be int or string
+  final int maxStaff;
+  final int maxSalons;
+  final int maxBookings;
 
   const SubscriptionLimits({
-    required this.staff,
-    required this.bookings,
-    required this.locations,
+    required this.maxStaff,
+    required this.maxSalons,
+    required this.maxBookings,
   });
 
   factory SubscriptionLimits.fromJson(Map<String, dynamic> json) {
     return SubscriptionLimits(
-      staff: json['staff'] ?? 0,
-      bookings: json['bookings'] ?? 0,
-      locations: json['locations'] ?? 0,
+      maxStaff: _parseInt(json['max_staff']),
+      maxSalons: _parseInt(json['max_salons']),
+      maxBookings: _parseInt(json['max_bookings']),
     );
+  }
+
+  static int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is String) {
+      if (value.toLowerCase() == 'unlimited') return -1;
+      return int.tryParse(value) ?? 0;
+    }
+    return 0;
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'staff': staff,
-      'bookings': bookings,
-      'locations': locations,
+      'max_staff': maxStaff,
+      'max_salons': maxSalons,
+      'max_bookings': maxBookings,
     };
   }
 
-  bool _isUnlimited(dynamic value) {
-    if (value == null) return true;
-    if (value is String && value.toLowerCase() == 'unlimited') return true;
-    if (value is int && value == -1) return true;
-    return false;
-  }
+  bool get hasUnlimitedStaff => maxStaff == -1;
+  bool get hasUnlimitedSalons => maxSalons == -1;
+  bool get hasUnlimitedBookings => maxBookings == -1;
 
-  int? _parseLimit(dynamic value) {
-    if (value == null) return null;
-    if (value is int) return value;
-    if (value is String) {
-      if (value.toLowerCase() == 'unlimited') return null;
-      return int.tryParse(value);
-    }
-    return null;
-  }
-
-  bool get hasUnlimitedStaff => _isUnlimited(staff);
-  bool get hasUnlimitedBookings => _isUnlimited(bookings);
-  bool get hasUnlimitedLocations => _isUnlimited(locations);
-
-  int get staffLimit => hasUnlimitedStaff ? -1 : (_parseLimit(staff) ?? 0);
-  int get bookingsLimit => hasUnlimitedBookings ? -1 : (_parseLimit(bookings) ?? 0);
-  int get locationsLimit => hasUnlimitedLocations ? -1 : (_parseLimit(locations) ?? 0);
+  int get staffLimit => hasUnlimitedStaff ? -1 : maxStaff;
+  int get salonsLimit => hasUnlimitedSalons ? -1 : maxSalons;
+  int get bookingsLimit => hasUnlimitedBookings ? -1 : maxBookings;
 }
 
 class SubscriptionUsage {
-  final int staff;
+  final int salons;
   final int bookings;
-  final int locations;
-  final dynamic staffLimit;  // Can be int or string
-  final dynamic bookingsLimit;  // Can be int or string
-  final dynamic locationsLimit;  // Can be int or string
+  final int staff;
+  final int salonsLimit;
+  final int bookingsLimit;
+  final int staffLimit;
 
   const SubscriptionUsage({
-    required this.staff,
+    required this.salons,
     required this.bookings,
-    required this.locations,
-    required this.staffLimit,
+    required this.staff,
+    required this.salonsLimit,
     required this.bookingsLimit,
-    required this.locationsLimit,
+    required this.staffLimit,
   });
 
   factory SubscriptionUsage.fromJson(Map<String, dynamic> json) {
     return SubscriptionUsage(
-      staff: json['staff'] ?? 0,
-      bookings: json['bookings'] ?? 0,
-      locations: json['locations'] ?? 0,
-      staffLimit: json['staffLimit'] ?? 0,
-      bookingsLimit: json['bookingsLimit'] ?? 0,
-      locationsLimit: json['locationsLimit'] ?? 0,
+      salons: _parseInt(json['salons']),
+      bookings: _parseInt(json['bookings']),
+      staff: _parseInt(json['staff']),
+      salonsLimit: _parseInt(json['salonsLimit']),
+      bookingsLimit: _parseInt(json['bookingsLimit']),
+      staffLimit: _parseInt(json['staffLimit']),
     );
+  }
+
+  static int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is String) {
+      if (value.toLowerCase() == 'unlimited') return -1;
+      return int.tryParse(value) ?? 0;
+    }
+    return 0;
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'staff': staff,
+      'salons': salons,
       'bookings': bookings,
-      'locations': locations,
-      'staffLimit': staffLimit,
+      'staff': staff,
+      'salonsLimit': salonsLimit,
       'bookingsLimit': bookingsLimit,
-      'locationsLimit': locationsLimit,
+      'staffLimit': staffLimit,
     };
   }
 
-  // Helper methods to parse limits
-  bool _isUnlimited(dynamic value) {
-    if (value == null) return true;
-    if (value is String && value.toLowerCase() == 'unlimited') return true;
-    if (value is int && value == -1) return true;
-    return false;
-  }
-
-  int? _parseLimit(dynamic value) {
-    if (value == null) return null;
-    if (value is int) return value;
-    if (value is String) {
-      if (value.toLowerCase() == 'unlimited') return null;
-      return int.tryParse(value);
-    }
-    return null;
-  }
-
   // Helper methods to check if limits are reached
-  bool get isStaffLimitReached {
-    if (_isUnlimited(staffLimit)) return false;
-    final limit = _parseLimit(staffLimit) ?? 0;
-    return staff >= limit;
+  bool get isSalonsLimitReached {
+    if (salonsLimit == -1) return false; // Unlimited
+    return salons >= salonsLimit;
   }
 
   bool get isBookingsLimitReached {
-    if (_isUnlimited(bookingsLimit)) return false;
-    final limit = _parseLimit(bookingsLimit) ?? 0;
-    return bookings >= limit;
+    if (bookingsLimit == -1) return false; // Unlimited
+    return bookings >= bookingsLimit;
   }
 
-  bool get isLocationsLimitReached {
-    if (_isUnlimited(locationsLimit)) return false;
-    final limit = _parseLimit(locationsLimit) ?? 0;
-    return locations >= limit;
+  bool get isStaffLimitReached {
+    if (staffLimit == -1) return false; // Unlimited
+    return staff >= staffLimit;
   }
 
   // Usage percentage calculations
-  double get staffUsagePercentage {
-    if (_isUnlimited(staffLimit)) return 0.0;
-    final limit = _parseLimit(staffLimit) ?? 1;
-    return (staff / limit).clamp(0.0, double.infinity);
+  double get salonsUsagePercentage {
+    if (salonsLimit == -1) return 0.0; // Unlimited
+    if (salonsLimit == 0) return 0.0;
+    return (salons / salonsLimit).clamp(0.0, 1.0);
   }
 
   double get bookingsUsagePercentage {
-    if (_isUnlimited(bookingsLimit)) return 0.0;
-    final limit = _parseLimit(bookingsLimit) ?? 1;
-    return (bookings / limit).clamp(0.0, double.infinity);
+    if (bookingsLimit == -1) return 0.0; // Unlimited
+    if (bookingsLimit == 0) return 0.0;
+    return (bookings / bookingsLimit).clamp(0.0, 1.0);
   }
 
-  double get locationsUsagePercentage {
-    if (_isUnlimited(locationsLimit)) return 0.0;
-    final limit = _parseLimit(locationsLimit) ?? 1;
-    return (locations / limit).clamp(0.0, double.infinity);
+  double get staffUsagePercentage {
+    if (staffLimit == -1) return 0.0; // Unlimited
+    if (staffLimit == 0) return 0.0;
+    return (staff / staffLimit).clamp(0.0, 1.0);
+  }
+
+  // Helper methods to get remaining capacity
+  int get remainingSalons {
+    if (salonsLimit == -1) return -1; // Unlimited
+    return (salonsLimit - salons).clamp(0, salonsLimit);
+  }
+
+  int get remainingBookings {
+    if (bookingsLimit == -1) return -1; // Unlimited
+    return (bookingsLimit - bookings).clamp(0, bookingsLimit);
+  }
+
+  int get remainingStaff {
+    if (staffLimit == -1) return -1; // Unlimited
+    return (staffLimit - staff).clamp(0, staffLimit);
   }
 }

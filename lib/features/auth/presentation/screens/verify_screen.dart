@@ -7,6 +7,7 @@ import '../../../mainnav/mainnav_screen.dart';
 import '../../../../core/services/secure_storage_service.dart';
 import '../../../salon_owner/presentation/screens/salon_selection_screen.dart';
 import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
+import 'sign_in_screen.dart';
 
 class VerifyScreen extends ConsumerStatefulWidget {
   final bool isPendingApproval;
@@ -141,6 +142,8 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
     );
   }
 
+  
+
   Widget _buildDocumentSection(
     ThemeData theme,
     String title,
@@ -267,6 +270,29 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
   Future<void> _submitForVerification() async {
     // Clear any previous errors
     ref.read(authProvider.notifier).clearError();
+    // Ensure we have a valid token before attempting upload
+    final token = await SecureStorageService.instance.getToken();
+    if (token == null || token.isEmpty) {
+      // Try to restore auth silently
+      final restored = await ref.read(authProvider.notifier).checkAndRestoreAuth();
+      final tokenAfter = await SecureStorageService.instance.getToken();
+      if (!restored || tokenAfter == null || tokenAfter.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Session expired. Please sign in again to upload documents.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          // Go to sign-in to obtain a token instead of popping to an empty route stack
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const SignInScreen()),
+            (route) => false,
+          );
+        }
+        return;
+      }
+    }
     
     // Check if both required files are uploaded
     if (_commercialRegistrationFile == null || _certificateFile == null) {

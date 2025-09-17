@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../domain/entities/hairstyle.dart';
 
 class HairstyleCard extends StatelessWidget {
@@ -71,33 +72,27 @@ class HairstyleCard extends StatelessWidget {
                     color: isDarkMode ? const Color(0xFF1A1A1A) : Colors.grey[100]!,
                   ),
                   child: hairstyle.imageUrl.isNotEmpty
-                      ? Image.network(
-                          _constructImageUrl(hairstyle.imageUrl),
+                      ? CachedNetworkImage(
+                          imageUrl: _constructImageUrl(hairstyle.imageUrl),
                           fit: BoxFit.cover,
-                          loadingBuilder: (context, child, loadingProgress) {
-                            if (loadingProgress == null) return child;
-                            return Container(
-                              height: imageHeight,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: isDarkMode ? const Color(0xFF1A1A1A) : Colors.grey[100]!,
-                              ),
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  value: loadingProgress.expectedTotalBytes != null
-                                      ? loadingProgress.cumulativeBytesLoaded / 
-                                        loadingProgress.expectedTotalBytes!
-                                      : null,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    isDarkMode ? Colors.white70 : Colors.grey[600]!,
-                                  ),
+                          placeholder: (context, url) => Container(
+                            height: imageHeight,
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: isDarkMode ? const Color(0xFF1A1A1A) : Colors.grey[100]!,
+                            ),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  isDarkMode ? Colors.white70 : Colors.grey[600]!,
                                 ),
                               ),
-                            );
-                          },
-                          errorBuilder: (context, error, stackTrace) {
-                            // Log the error for debugging
+                            ),
+                          ),
+                          errorWidget: (context, error, stackTrace) {
                             print('Image loading error for hairstyle ${hairstyle.id}: $error');
+                            print('Failed URL: ${_constructImageUrl(hairstyle.imageUrl)}');
+                            // Log the error but don't show it to the user - just show placeholder
                             return _buildImagePlaceholder(isDarkMode, isTablet);
                           },
                         )
@@ -295,8 +290,9 @@ class HairstyleCard extends StatelessWidget {
       return 'https://hairvana.uplancerps.com/backend$imageUrl';
     }
     
-    // If it's just a filename, construct the full URL
-    return 'https://hairvana.uplancerps.com/backend/images/hairstyles/original/$imageUrl';
+    // If it's just a filename, construct the full URL without /original/ path
+    // The API seems to serve images directly from the hairstyles folder
+    return 'https://hairvana.uplancerps.com/backend/images/hairstyles/$imageUrl';
   }
 
   Widget _buildActionButton({

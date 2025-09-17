@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../../domain/entities/staff_member.dart';
@@ -208,34 +209,30 @@ class StaffMemberCard extends StatelessWidget {
     
     // Check if it's a URL (starts with http:// or https://)
     if (avatarPath.startsWith('http://') || avatarPath.startsWith('https://')) {
-      // It's a URL, use NetworkImage
       print('Loading staff avatar from URL: $avatarPath');
-      return Image.network(
-        avatarPath,
+      return CachedNetworkImage(
+        imageUrl: avatarPath,
         fit: BoxFit.cover,
         width: 60,
         height: 60,
-        errorBuilder: (context, error, stackTrace) {
+        errorWidget: (context, error, stackTrace) {
           print('Staff avatar network error: $error');
           return _buildFallbackAvatar();
         },
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return Container(
-            width: 60,
-            height: 60,
-            decoration: const BoxDecoration(
-              color: Color(0xFFB16CEA),
-              shape: BoxShape.circle,
+        placeholder: (context, url) => Container(
+          width: 60,
+          height: 60,
+          decoration: const BoxDecoration(
+            color: Color(0xFFB16CEA),
+            shape: BoxShape.circle,
+          ),
+          child: const Center(
+            child: CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              strokeWidth: 2,
             ),
-            child: const Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                strokeWidth: 2,
-              ),
-            ),
-          );
-        },
+          ),
+        ),
       );
     } else {
       // It's a local file path, use File
@@ -273,7 +270,7 @@ class StaffMemberCard extends StatelessWidget {
       ),
       child: Center(
         child: Text(
-          staffMember.name.isNotEmpty ? staffMember.name[0].toUpperCase() : '?',
+          staffMember.name.isNotEmpty ? staffMember.name.toString()[0].toUpperCase() : '?',
           style: const TextStyle(
             color: Colors.white,
             fontSize: 20,

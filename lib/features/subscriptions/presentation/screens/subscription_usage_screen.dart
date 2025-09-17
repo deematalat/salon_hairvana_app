@@ -123,6 +123,7 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
 
   Widget _buildUsageView(ThemeData theme, SubscriptionUsageData usageData) {
     return ListView(
+      key: const PageStorageKey<String>('subscription_usage_list'),
       padding: const EdgeInsets.all(16),
       children: [
         // Subscription Overview Card
@@ -156,11 +157,11 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
         
         _buildUsageDetailCard(
           theme,
-          'Locations',
-          Icons.location_on,
-          usageData.usage.locationsUsageDisplay,
-          usageData.usage.locationsUsagePercentage,
-          usageData.usage.isLocationsLimitReached,
+          'Salons',
+          Icons.business,
+          usageData.usage.salonsUsageDisplay,
+          usageData.usage.salonsUsagePercentage,
+          usageData.usage.isSalonsLimitReached,
         ),
         const SizedBox(height: 20),
         
@@ -176,15 +177,15 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            theme.primaryColor.withOpacity(0.1),
-            theme.primaryColor.withOpacity(0.05),
+            theme.colorScheme.primaryContainer.withOpacity(0.3),
+            theme.colorScheme.primaryContainer.withOpacity(0.1),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: theme.primaryColor.withOpacity(0.2),
+          color: theme.colorScheme.outline.withOpacity(0.2),
         ),
       ),
       child: Column(
@@ -194,7 +195,7 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
             children: [
               Icon(
                 Icons.workspace_premium,
-                color: theme.primaryColor,
+                color: theme.colorScheme.primary,
                 size: 24,
               ),
               const SizedBox(width: 12),
@@ -209,13 +210,13 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.1),
+                  color: theme.colorScheme.primaryContainer.withOpacity(0.3),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   'ACTIVE',
                   style: TextStyle(
-                    color: Colors.green,
+                    color: theme.colorScheme.primary,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -235,7 +236,7 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
             '\$${usageData.planPrice}/${usageData.billingPeriod}',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              color: theme.primaryColor,
+              color: theme.colorScheme.primary,
             ),
           ),
         ],
@@ -245,7 +246,7 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
 
   Widget _buildUsageStatusCard(ThemeData theme, SubscriptionUsageData usageData) {
     final status = usageData.usageStatus;
-    final statusColor = _getStatusColor(status);
+    final statusColor = _getStatusColor(status, theme);
     
     return Container(
       padding: const EdgeInsets.all(20),
@@ -319,10 +320,10 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
     bool isLimitReached,
   ) {
     final progressColor = isLimitReached 
-        ? Colors.red 
+        ? theme.colorScheme.error 
         : percentage > 0.75 
-            ? Colors.orange 
-            : theme.primaryColor;
+            ? theme.colorScheme.secondary 
+            : theme.colorScheme.primary;
     
     return Container(
       padding: const EdgeInsets.all(20),
@@ -377,7 +378,7 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
                   ? 'Over limit! Please upgrade your plan or reduce usage.'
                   : 'Limit reached! Consider upgrading your plan.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: Colors.red,
+                color: theme.colorScheme.error,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -408,7 +409,7 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
             children: [
               Icon(
                 Icons.star,
-                color: theme.primaryColor,
+                color: theme.colorScheme.primary,
                 size: 24,
               ),
               const SizedBox(width: 12),
@@ -427,7 +428,7 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
               children: [
                 Icon(
                   Icons.check,
-                  color: Colors.green,
+                  color: theme.colorScheme.primary,
                   size: 16,
                 ),
                 const SizedBox(width: 8),
@@ -445,16 +446,16 @@ class _SubscriptionUsageScreenState extends ConsumerState<SubscriptionUsageScree
     );
   }
 
-  Color _getStatusColor(UsageStatus status) {
+  Color _getStatusColor(UsageStatus status, ThemeData theme) {
     switch (status) {
       case UsageStatus.low:
-        return Colors.green;
+        return theme.colorScheme.primary;
       case UsageStatus.moderate:
-        return Colors.blue;
+        return theme.colorScheme.tertiary;
       case UsageStatus.warning:
-        return Colors.orange;
+        return theme.colorScheme.secondary;
       case UsageStatus.critical:
-        return Colors.red;
+        return theme.colorScheme.error;
     }
   }
 }

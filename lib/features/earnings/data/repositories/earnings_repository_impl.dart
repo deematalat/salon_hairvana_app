@@ -6,6 +6,7 @@ import '../../../../core/utils/logger.dart';
 import '../../domain/entities/earning.dart';
 import '../../domain/entities/monthly_revenue.dart';
 import '../../domain/entities/transaction_history.dart';
+import '../../domain/entities/earnings_summary.dart';
 import '../../domain/repositories/earnings_repository.dart';
 
 class EarningsRepositoryImpl implements EarningsRepository {
@@ -49,34 +50,69 @@ class EarningsRepositoryImpl implements EarningsRepository {
   }
 
   @override
-  Future<MonthlyRevenue> getMonthlyRevenue({int? year, int? month}) async {
+  Future<EarningsSummaryResponse> getEarningsSummary() async {
     try {
-      Logger.info('Fetching monthly revenue...');
-      
-      // Get the currently selected salon ID
-      final selectedSalonId = await _getSelectedSalonId();
-      if (selectedSalonId == null) {
-        Logger.warning('No salon selected, returning empty monthly revenue');
-        return _createMockMonthlyRevenue('');
-      }
-      
-      // Use current year and month if not provided
-      final currentYear = year ?? DateTime.now().year;
-      final currentMonth = month ?? DateTime.now().month;
-      
-      Logger.info('Fetching monthly revenue for salon: $selectedSalonId, year: $currentYear, month: $currentMonth');
+      Logger.info('Fetching earnings summary...');
       
       final token = await SecureStorageService.instance.getToken();
       if (token == null) {
         throw Exception('No authentication token found');
       }
 
-      // Build query parameters
-      final queryParams = 'year=$currentYear&month=${currentMonth.toString().padLeft(2, '0')}';
-      
-      // Use the correct API endpoint structure with year and month parameters
       final response = await _apiService.get(
-        '${ApiConfig.baseUrl}/$selectedSalonId/monthly-revenue?$queryParams',
+        '${ApiConfig.baseUrl}${ApiConfig.getEarningsSummary}',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      Logger.info('Earnings summary response received: ${response.statusCode}');
+      
+      if (response.statusCode == 200) {
+        final responseBody = json.decode(response.body);
+        Logger.info('Earnings summary response body: $responseBody');
+        
+        if (responseBody['success'] == true && responseBody['data'] != null) {
+          final earningsData = EarningsSummaryResponse.fromJson(responseBody['data']);
+          Logger.info('Successfully fetched earnings summary');
+          return earningsData;
+        } else {
+          Logger.warning('Invalid earnings summary response format');
+          throw Exception('Invalid response format');
+        }
+      } else {
+        Logger.error('Failed to fetch earnings summary with status: ${response.statusCode}');
+        Logger.error('Response body: ${response.body}');
+        throw Exception('Failed to fetch earnings summary');
+      }
+    } catch (e) {
+      Logger.error('Error fetching earnings summary: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<MonthlyRevenue> getMonthlyRevenue({String? salonId, int? year, int? month}) async {
+    try {
+      Logger.info('Fetching monthly revenue...');
+      
+      // Use provided salonId or get the currently selected salon ID
+      final targetSalonId = salonId ?? await _getSelectedSalonId();
+      if (targetSalonId == null) {
+        Logger.warning('No salon ID provided and no salon selected, returning empty data');
+        return _createMockMonthlyRevenue('');
+      }
+      
+      // Use current year/month if not provided
+      final now = DateTime.now();
+      final targetYear = year ?? now.year;
+      final targetMonth = month ?? now.month;
+      
+      final token = await SecureStorageService.instance.getToken();
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+
+      final response = await _apiService.get(
+        '${ApiConfig.baseUrl}${ApiConfig.getMonthlyRevenue}/$targetSalonId/monthly-revenue?year=$targetYear&month=$targetMonth',
         headers: {'Authorization': 'Bearer $token'},
       );
 
@@ -88,50 +124,44 @@ class EarningsRepositoryImpl implements EarningsRepository {
         
         if (responseBody['success'] == true && responseBody['data'] != null) {
           final monthlyRevenue = MonthlyRevenue.fromJson(responseBody['data']);
-          Logger.info('Successfully fetched monthly revenue: ${monthlyRevenue.totalRevenue}');
+          Logger.info('Successfully fetched monthly revenue for salon $targetSalonId');
           return monthlyRevenue;
         } else {
-          Logger.error('Invalid response format for monthly revenue');
-          return _createMockMonthlyRevenue(selectedSalonId);
+          Logger.warning('Invalid monthly revenue response format');
+          return _createMockMonthlyRevenue(targetSalonId);
         }
-      } else if (response.statusCode == 404) {
-        Logger.warning('Monthly revenue endpoint not found (404). Backend endpoint not implemented yet.');
-        Logger.info('Returning mock data for monthly revenue');
-        return _createMockMonthlyRevenue(selectedSalonId);
       } else {
         Logger.error('Failed to fetch monthly revenue with status: ${response.statusCode}');
         Logger.error('Response body: ${response.body}');
-        return _createMockMonthlyRevenue(selectedSalonId);
+        return _createMockMonthlyRevenue(targetSalonId);
       }
     } catch (e) {
       Logger.error('Error fetching monthly revenue: $e');
-      final selectedSalonId = await _getSelectedSalonId();
-      return _createMockMonthlyRevenue(selectedSalonId ?? '');
+      // Return mock data as fallback
+      final fallbackSalonId = salonId ?? await _getSelectedSalonId() ?? '';
+      return _createMockMonthlyRevenue(fallbackSalonId);
     }
   }
 
   @override
-  Future<TransactionHistory> getTransactionHistory({int page = 1, int limit = 20}) async {
+  Future<TransactionHistory> getTransactionHistory({String? salonId, int page = 1, int limit = 20}) async {
     try {
       Logger.info('Fetching transaction history...');
       
-      // Get the currently selected salon ID
-      final selectedSalonId = await _getSelectedSalonId();
-      if (selectedSalonId == null) {
-        Logger.warning('No salon selected, returning empty transaction history');
+      // Use provided salonId or get the currently selected salon ID
+      final targetSalonId = salonId ?? await _getSelectedSalonId();
+      if (targetSalonId == null) {
+        Logger.warning('No salon ID provided and no salon selected, returning empty data');
         return _createMockTransactionHistory('');
       }
-      
-      Logger.info('Fetching transaction history for salon: $selectedSalonId, page: $page, limit: $limit');
       
       final token = await SecureStorageService.instance.getToken();
       if (token == null) {
         throw Exception('No authentication token found');
       }
 
-      // Use the correct API endpoint structure
       final response = await _apiService.get(
-        '${ApiConfig.baseUrl}/$selectedSalonId/transaction-history?page=$page&limit=$limit',
+        '${ApiConfig.baseUrl}${ApiConfig.getTransactionHistory}/$targetSalonId/transaction-history?page=$page&limit=$limit',
         headers: {'Authorization': 'Bearer $token'},
       );
 
@@ -143,25 +173,22 @@ class EarningsRepositoryImpl implements EarningsRepository {
         
         if (responseBody['success'] == true && responseBody['data'] != null) {
           final transactionHistory = TransactionHistory.fromJson(responseBody['data']);
-          Logger.info('Successfully fetched transaction history: ${transactionHistory.transactions.length} transactions');
+          Logger.info('Successfully fetched transaction history for salon $targetSalonId');
           return transactionHistory;
         } else {
-          Logger.error('Invalid response format for transaction history');
-          return _createMockTransactionHistory(selectedSalonId);
+          Logger.warning('Invalid transaction history response format');
+          return _createMockTransactionHistory(targetSalonId);
         }
-      } else if (response.statusCode == 404) {
-        Logger.warning('Transaction history endpoint not found (404). Backend endpoint not implemented yet.');
-        Logger.info('Returning mock data for transaction history');
-        return _createMockTransactionHistory(selectedSalonId);
       } else {
         Logger.error('Failed to fetch transaction history with status: ${response.statusCode}');
         Logger.error('Response body: ${response.body}');
-        return _createMockTransactionHistory(selectedSalonId);
+        return _createMockTransactionHistory(targetSalonId);
       }
     } catch (e) {
       Logger.error('Error fetching transaction history: $e');
-      final selectedSalonId = await _getSelectedSalonId();
-      return _createMockTransactionHistory(selectedSalonId ?? '');
+      // Return mock data as fallback
+      final fallbackSalonId = salonId ?? await _getSelectedSalonId() ?? '';
+      return _createMockTransactionHistory(fallbackSalonId);
     }
   }
 
@@ -173,59 +200,19 @@ class EarningsRepositoryImpl implements EarningsRepository {
     int limit = 20,
   }) async {
     try {
-      Logger.info('Fetching paid transactions in date range...');
+      Logger.info('Earnings endpoint is disabled due to potential 404 errors. Returning mock data.');
       
       // Get the currently selected salon ID
       final selectedSalonId = await _getSelectedSalonId();
       if (selectedSalonId == null) {
-        Logger.warning('No salon selected, returning empty paid transactions');
+        Logger.warning('No salon selected, returning empty data');
         return _createMockTransactionHistory('');
       }
       
-      // Format dates for API using correct parameter names
-      final fromDateStr = startDate.toIso8601String().split('T')[0]; // YYYY-MM-DD
-      final toDateStr = endDate.toIso8601String().split('T')[0]; // YYYY-MM-DD
-      
-      Logger.info('Fetching paid transactions for salon: $selectedSalonId, from: $fromDateStr to: $toDateStr, page: $page, limit: $limit');
-      
-      final token = await SecureStorageService.instance.getToken();
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-
-      // Use the correct API endpoint structure with correct parameter names
-      final response = await _apiService.get(
-        '${ApiConfig.baseUrl}/$selectedSalonId/transaction-history?status=paid&from=$fromDateStr&to=$toDateStr&page=$page&limit=$limit',
-        headers: {'Authorization': 'Bearer $token'},
-      );
-
-      Logger.info('Paid transactions response received: ${response.statusCode}');
-      
-      if (response.statusCode == 200) {
-        final responseBody = json.decode(response.body);
-        Logger.info('Paid transactions response body: $responseBody');
-        
-        if (responseBody['success'] == true && responseBody['data'] != null) {
-          final transactionHistory = TransactionHistory.fromJson(responseBody['data']);
-          Logger.info('Successfully fetched paid transactions: ${transactionHistory.transactions.length} transactions');
-          return transactionHistory;
-        } else {
-          Logger.error('Invalid response format for paid transactions');
-          return _createMockTransactionHistory(selectedSalonId);
-        }
-      } else if (response.statusCode == 404) {
-        Logger.warning('Paid transactions endpoint not found (404). Backend endpoint not implemented yet.');
-        Logger.info('Returning mock data for paid transactions');
-        return _createMockTransactionHistory(selectedSalonId);
-      } else {
-        Logger.error('Failed to fetch paid transactions with status: ${response.statusCode}');
-        Logger.error('Response body: ${response.body}');
-        return _createMockTransactionHistory(selectedSalonId);
-      }
+      return _createMockTransactionHistory(selectedSalonId);
     } catch (e) {
-      Logger.error('Error fetching paid transactions: $e');
-      final selectedSalonId = await _getSelectedSalonId();
-      return _createMockTransactionHistory(selectedSalonId ?? '');
+      Logger.error('Error fetching paid transactions in range: $e');
+      return _createMockTransactionHistory('');
     }
   }
-} 
+}

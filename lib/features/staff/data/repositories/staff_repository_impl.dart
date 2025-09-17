@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:http/http.dart' as http;
 import 'package:salon_hairvana_app/core/utils/logger.dart';
 import '../../../../core/config/api_config.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/services/secure_storage_service.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
 import '../../domain/entities/staff_member.dart';
 import '../../domain/entities/staff_statistics.dart';
 import '../../domain/repositories/staff_repository.dart';
@@ -21,6 +23,17 @@ class StaffRepositoryImpl implements StaffRepository {
       Logger.error('Error getting selected salon ID: $e');
       return null;
     }
+  }
+
+  // Helper method to parse int values that might be strings
+  int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is String) {
+      if (value.toLowerCase() == 'unlimited') return -1;
+      return int.tryParse(value) ?? 0;
+    }
+    return 0;
   }
 
   @override
@@ -55,7 +68,23 @@ class StaffRepositoryImpl implements StaffRepository {
           throw Exception('Invalid response format: missing data');
         }
         
-        final staffList = data['staff'] as List;
+        final staffData = data['staff'];
+        if (staffData == null) {
+          Logger.info('📊 No staff data found, returning empty list');
+          return [];
+        }
+        
+        List<dynamic> staffList;
+        if (staffData is List) {
+          staffList = staffData;
+        } else if (staffData is Map) {
+          // If it's a Map, convert values to list
+          staffList = staffData.values.toList();
+        } else {
+          Logger.error('📊 Unexpected staff data type: ${staffData.runtimeType}');
+          return [];
+        }
+        
         Logger.info('📊 Raw staff list length: ${staffList.length}');
         
         final staffMembers = staffList.map((json) => StaffMember.fromJson(json)).toList();
@@ -93,10 +122,16 @@ class StaffRepositoryImpl implements StaffRepository {
   }) async {
     try {
       Logger.info('Creating new staff member: $name');
+      Logger.info('Salon ID: $salonId');
+      Logger.info('Email: $email');
+      Logger.info('Phone: $phone');
+      
       final token = await _storage.getToken();
       if (token == null) {
+        Logger.error('No authentication token found');
         throw Exception('No authentication token found');
       }
+      Logger.info('Authentication token found, length: ${token.length}');
 
       final fields = <String, String>{
         'salon_id': salonId,
@@ -117,7 +152,7 @@ class StaffRepositoryImpl implements StaffRepository {
 
       // Add specializations as array
       for (int i = 0; i < specializations.length; i++) {
-        fields['specializations[]'] = specializations[i];
+        fields['specializations[$i]'] = specializations[i];
       }
 
       final files = <String, File>{};
@@ -133,14 +168,31 @@ class StaffRepositoryImpl implements StaffRepository {
       Logger.info('Files count: ${files.length}');
 
       final url = '${ApiConfig.baseUrl}${ApiConfig.createStaff}';
-      final response = await _apiService.multipart(
-        url,
-        fields: fields,
-        files: files,
-        headers: {'Authorization': 'Bearer $token'},
-      );
-
-      Logger.info('Create staff member response received: ${response.statusCode}');
+      Logger.info('Making request to: $url');
+      
+      http.Response response;
+      try {
+        response = await _apiService.multipart(
+          url,
+          fields: fields,
+          files: files,
+          headers: {'Authorization': 'Bearer $token'},
+          timeout: const Duration(seconds: 30), // Add timeout
+        );
+        
+        Logger.info('Create staff member response received: ${response.statusCode}');
+        Logger.info('Create staff member response body: ${response.body}');
+      } catch (e) {
+        Logger.error('Error making multipart request: $e');
+        Logger.error('Error type: ${e.runtimeType}');
+        throw Exception('Failed to create staff member: $e');
+      }
+      
+      // Check for any error status codes
+      if (response.statusCode >= 400) {
+        Logger.error('API returned error status: ${response.statusCode}');
+        Logger.error('Error response body: ${response.body}');
+      }
       
       if (response.statusCode == 201 || response.statusCode == 200) {
         final responseBody = json.decode(response.body);
@@ -153,6 +205,45 @@ class StaffRepositoryImpl implements StaffRepository {
         Logger.info('Successfully created staff member: ${staffMember.id}');
         Logger.info('Staff avatar URL: ${staffMember.avatar}');
         return staffMember;
+      } else if (response.statusCode == 403) {
+        // Handle subscription limit exceeded
+        final responseBody = json.decode(response.body);
+        Logger.error('Staff limit error response: ${response.body}');
+        
+        // Parse the new API response format
+        final errorData = responseBody['error'] ?? responseBody;
+        final code = errorData['code'] ?? 'USAGE_LIMIT_REACHED';
+        final resourceType = errorData['resourceType'] ?? 'staff';
+        
+        // Handle both string and int values for currentUsage and limit
+        final currentUsageRaw = errorData['currentUsage'] ?? 0;
+        final limitRaw = errorData['limit'] ?? 0;
+        
+        final currentUsage = _parseInt(currentUsageRaw);
+        final limit = _parseInt(limitRaw);
+        final upgradeRequired = errorData['upgradeRequired'] ?? true;
+        
+        // Create a user-friendly error message
+        String errorMessage;
+        if (code == 'USAGE_LIMIT_REACHED' && resourceType == 'staff') {
+          if (limit == -1) {
+            // Unlimited plan - this shouldn't happen, but handle gracefully
+            errorMessage = 'You have reached the maximum number of staff members ($currentUsage) for your current plan. Please upgrade your subscription to add more staff members.';
+          } else {
+            errorMessage = 'You have reached the maximum number of staff members ($currentUsage/$limit) for your current plan. Please upgrade your subscription to add more staff members.';
+          }
+        } else {
+          errorMessage = responseBody['message'] ?? 'Subscription limit exceeded';
+        }
+        
+        Logger.error('Subscription limit exceeded: $errorMessage');
+        throw SubscriptionLimitException(
+          message: errorMessage,
+          limitType: resourceType,
+          currentUsage: currentUsage,
+          limit: limit,
+          planName: 'current plan',
+        );
       } else {
         Logger.error('Failed to create staff member with status: ${response.statusCode}');
         Logger.error('Response body: ${response.body}');
@@ -205,7 +296,7 @@ class StaffRepositoryImpl implements StaffRepository {
 
       // Add specializations as array
       for (int i = 0; i < specializations.length; i++) {
-        fields['specializations[]'] = specializations[i];
+        fields['specializations[$i]'] = specializations[i];
       }
 
       final files = <String, File>{};

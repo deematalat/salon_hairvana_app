@@ -5,6 +5,7 @@ import '../../../../core/config/api_config.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/services/secure_storage_service.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
 import '../../domain/entities/salon_owner.dart';
 import '../../../../core/models/shared_models.dart';
 
@@ -42,8 +43,8 @@ class SalonOwnerRepositoryImpl implements SalonOwnerRepository {
         throw Exception('No authentication token found');
       }
 
-      // Use only the working endpoint
-      final url = '${ApiConfig.baseUrl}/salons';
+      // Use the configured endpoint
+      final url = '${ApiConfig.baseUrl}${ApiConfig.getOwnerSalons}';
       Logger.info('Fetching owner salons from: $url');
       
       final response = await _apiService.get(
@@ -147,7 +148,7 @@ class SalonOwnerRepositoryImpl implements SalonOwnerRepository {
       // Add hours as individual array fields if provided
       if (hours != null && hours.isNotEmpty) {
         for (int i = 0; i < hours.length; i++) {
-          fields['hours[]'] = hours[i];
+          fields['hours[$i]'] = hours[i];
         }
         Logger.info('Hours fields: ${fields.entries.where((e) => e.key.startsWith('hours')).toList()}');
       }
@@ -195,7 +196,7 @@ class SalonOwnerRepositoryImpl implements SalonOwnerRepository {
         for (int i = 0; i < gallery.length; i++) {
           final galleryFile = File(gallery[i]);
           if (await galleryFile.exists()) {
-            files['gallery[]'] = galleryFile;
+            files['gallery[$i]'] = galleryFile;
             Logger.info('Gallery file added: ${galleryFile.path}');
           } else {
             Logger.warning('Gallery file does not exist: ${gallery[i]}');
@@ -242,6 +243,35 @@ class SalonOwnerRepositoryImpl implements SalonOwnerRepository {
         
         Logger.info('Successfully created salon: ${salon.name}');
         return salon;
+      } else if (response.statusCode == 403) {
+        // Handle subscription limit exceeded
+        final responseBody = json.decode(response.body);
+        Logger.error('Salon limit error response: ${response.body}');
+        
+        // Parse the new API response format
+        final errorData = responseBody['error'] ?? responseBody;
+        final code = errorData['code'] ?? 'USAGE_LIMIT_REACHED';
+        final resourceType = errorData['resourceType'] ?? 'salon';
+        final currentUsage = errorData['currentUsage'] ?? 0;
+        final limit = errorData['limit'] ?? 0;
+        final upgradeRequired = errorData['upgradeRequired'] ?? true;
+        
+        // Create a user-friendly error message
+        String errorMessage;
+        if (code == 'USAGE_LIMIT_REACHED' && resourceType == 'salon') {
+          errorMessage = 'You have reached the maximum number of salons ($currentUsage/$limit) for your current plan. Please upgrade your subscription to add more salons.';
+        } else {
+          errorMessage = responseBody['message'] ?? 'Subscription limit exceeded';
+        }
+        
+        Logger.error('Subscription limit exceeded: $errorMessage');
+        throw SubscriptionLimitException(
+          message: errorMessage,
+          limitType: resourceType,
+          currentUsage: currentUsage,
+          limit: limit,
+          planName: 'current plan',
+        );
       } else {
         Logger.error('Failed to create salon with status: ${response.statusCode}');
         Logger.error('Response body: ${response.body}');

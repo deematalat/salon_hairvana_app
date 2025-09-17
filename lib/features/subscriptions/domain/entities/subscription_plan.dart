@@ -63,9 +63,9 @@ class SubscriptionPlan {
   double get yearlyPriceAsDouble => double.tryParse(yearlyPrice) ?? 0.0;
   
   // Get limit values
-  dynamic get staffLimit => limits['staff'];
-  dynamic get bookingsLimit => limits['bookings'];
-  dynamic get locationsLimit => limits['locations'];
+  dynamic get staffLimit => limits['max_staff'];
+  dynamic get bookingsLimit => limits['max_bookings'];
+  dynamic get locationsLimit => limits['max_salons'];
   
   // Check if limits are unlimited
   bool get isStaffUnlimited => staffLimit == 'unlimited' || staffLimit == -1;

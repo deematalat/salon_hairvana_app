@@ -6,7 +6,7 @@ class GetTransactionHistory {
 
   GetTransactionHistory(this.repository);
 
-  Future<TransactionHistory> call({int page = 1, int limit = 20}) {
-    return repository.getTransactionHistory(page: page, limit: limit);
+  Future<TransactionHistory> call({String? salonId, int page = 1, int limit = 20}) {
+    return repository.getTransactionHistory(salonId: salonId, page: page, limit: limit);
   }
 } 

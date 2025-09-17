@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/staff_provider.dart';
 import '../widgets/staff_member_card.dart';
-import '../widgets/add_staff_dialog.dart';
+import 'add_staff_screen.dart';
 import '../widgets/edit_staff_dialog.dart';
 import '../widgets/staff_statistics_card.dart';
 import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
 import '../../../../core/models/shared_models.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
 import '../../domain/entities/staff_member.dart';
+import '../../../subscriptions/presentation/widgets/subscription_limit_error_dialog.dart';
 
 class StaffMembersScreen extends ConsumerStatefulWidget {
   const StaffMembersScreen({super.key});
@@ -52,17 +54,9 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Logger.info('🚀 Staff Screen Initializing...');
       _animationController.forward();
-      Logger.info('📞 Calling loadStaffData...');
-      // Load staff data for the currently selected salon
-      final selectedSalon = ref.read(selectedSalonProvider);
-      if (selectedSalon != null) {
-        Logger.info('🎯 Loading staff for selected salon: ${selectedSalon.name} (${selectedSalon.id})');
-        ref.read(staffNotifierProvider.notifier).loadStaffData(salonId: selectedSalon.id);
-      } else {
-        Logger.info('🌍 No salon selected, loading all staff data');
-        ref.read(staffNotifierProvider.notifier).loadStaffData();
-      }
-      Logger.info('✅ Staff Screen Initialized');
+      // Load data when screen is initialized (lazy loading)
+      _onScreenOpened();
+      Logger.info('✅ Staff Screen Initialized (lazy loading enabled)');
     });
   }
 
@@ -93,7 +87,20 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
     }
   }
 
-  void _showAddStaffDialog() {
+  // Method to load data when screen is actually opened
+  void _onScreenOpened() {
+    final staffState = ref.read(staffNotifierProvider);
+    // Only load if we don't have data yet or if salon changed
+    final selectedSalon = ref.read(selectedSalonProvider);
+    if (staffState.staffMembers.isEmpty || staffState.currentSalonId != selectedSalon?.id) {
+      Logger.info('📞 Loading staff data on screen open...');
+      _loadStaffData();
+    } else {
+      Logger.info('📊 Staff data already loaded, skipping API call');
+    }
+  }
+
+  void _showAddStaffScreen() {
     final selectedSalon = ref.read(selectedSalonProvider);
     if (selectedSalon == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -105,16 +112,19 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (context) => AddStaffDialog(
-        salonId: selectedSalon.id,
-        salonName: selectedSalon.name,
-        onStaffAdded: () {
-          _loadStaffData();
-        },
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => AddStaffScreen(
+          salonId: selectedSalon.id,
+          salonName: selectedSalon.name,
+        ),
       ),
-    );
+    ).then((result) {
+      // Reload staff data when returning from add staff screen
+      if (result == true) {
+        _loadStaffData();
+      }
+    });
   }
 
   void _showStaffDetails(StaffMember staffMember) {
@@ -127,7 +137,7 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
               radius: 20,
               backgroundColor: const Color(0xFFB16CEA),
               child: Text(
-                staffMember.name.isNotEmpty ? staffMember.name[0].toUpperCase() : '?',
+                staffMember.name.isNotEmpty ? staffMember.name.toString()[0].toUpperCase() : '?',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ),
@@ -234,7 +244,7 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
             const SizedBox(width: 8),
             Expanded(
               child: const Text(
-                'Delete Staff Member',
+                'Delete Stylist',
                 style: TextStyle(fontSize: 18),
               ),
             ),
@@ -281,7 +291,7 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
             const SizedBox(width: 8),
             Expanded(
               child: const Text(
-                'Delete Staff Member',
+                'Delete Stylist',
                 style: TextStyle(fontSize: 18),
               ),
             ),
@@ -353,7 +363,10 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
     final isDeleting = staffState.isDeleting;
     final error = staffState.error;
     final successMessage = staffState.successMessage;
+    final subscriptionLimitError = staffState.subscriptionLimitError;
     final selectedSalon = ref.watch(selectedSalonProvider);
+
+    // Staff data is loaded in initState to prevent infinite loops
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isTablet = screenWidth > 600;
@@ -388,7 +401,7 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
 
     // Show success/error messages
     if (successMessage != null && !_hasShownSuccess) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.microtask(() {
         _hasShownSuccess = true;
         _showEnhancedSnackBar(
           context,
@@ -405,7 +418,7 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
     }
 
     if (error != null && !_hasShownError) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.microtask(() {
         _hasShownError = true;
         _showEnhancedSnackBar(
           context,
@@ -423,6 +436,21 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
       });
     }
 
+    // Show subscription limit error dialog
+    if (subscriptionLimitError != null) {
+      Future.microtask(() {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => SubscriptionLimitErrorDialog(
+            exception: subscriptionLimitError,
+          ),
+        );
+        // Clear the subscription limit error after showing
+        ref.read(staffNotifierProvider.notifier).clearSubscriptionLimitError();
+      });
+    }
+
     // Reset flags when state changes
     if (staffState.error == null) {
       _hasShownError = false;
@@ -437,35 +465,21 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Staff Members', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+            const Text('Stylists', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
             if (selectedSalon != null)
               Text(
-                '${selectedSalon.name} • ${staffMembers.length} staff',
+                '${selectedSalon.name} • ${staffMembers.length} stylists',
                 style: const TextStyle(fontSize: 12, color: Colors.white70),
               )
             else
               Text(
-                'All Salons • ${staffMembers.length} staff',
+                'All Salons • ${staffMembers.length} stylists',
                 style: const TextStyle(fontSize: 12, color: Colors.white70),
               ),
           ],
         ),
         backgroundColor: const Color(0xFFB16CEA),
         elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            onPressed: _loadStaffData,
-          ),
-          // Temporary debug button
-          IconButton(
-            icon: const Icon(Icons.bug_report, color: Colors.white),
-            onPressed: () {
-              Logger.info('🐛 Debug: Manual staff data load triggered');
-              _loadStaffData();
-            },
-          ),
-        ],
       ),
       body: FadeTransition(
         opacity: _fadeAnimation,
@@ -477,7 +491,7 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
                 onRefresh: _loadStaffData,
                 child: CustomScrollView(
                   slivers: [
-                    SliverToBoxAdapter(child: StaffStatisticsCard()),
+                    // Removed Stylist Analytics from this screen per request
                     
                     // Creating Staff State
                     if (isCreating)
@@ -652,8 +666,8 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
                               children: [
                                 Text(
                                   selectedSalon != null
-                                      ? '${staffMembers.length} staff member${staffMembers.length != 1 ? 's' : ''} in ${selectedSalon.name}'
-                                      : '${staffMembers.length} staff member${staffMembers.length != 1 ? 's' : ''} across all salons',
+                                      ? '${staffMembers.length} stylist${staffMembers.length != 1 ? 's' : ''} in ${selectedSalon.name}'
+                                      : '${staffMembers.length} stylist${staffMembers.length != 1 ? 's' : ''} across all salons',
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
@@ -662,9 +676,9 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
                                 ),
                                 if (staffMembers.isNotEmpty && selectedSalon != null)
                                   TextButton.icon(
-                                    onPressed: _showAddStaffDialog,
+                                    onPressed: _showAddStaffScreen,
                                     icon: const Icon(Icons.add, size: 16),
-                                    label: const Text('Add Staff'),
+                                    label: const Text('Add Stylist'),
                                     style: TextButton.styleFrom(foregroundColor: const Color(0xFFB16CEA)),
                                   ),
                               ],
@@ -682,7 +696,7 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
                             children: [
                               CircularProgressIndicator(color: Color(0xFFB16CEA)),
                               SizedBox(height: 16),
-                              Text('Loading staff members...'),
+                              Text('Loading stylists...'),
                             ],
                           ),
                         ),
@@ -702,8 +716,8 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
                                 const SizedBox(height: 16),
                                 Text(
                                   selectedSalon != null
-                                      ? 'No staff members in ${selectedSalon.name}'
-                                      : 'No staff members yet',
+                                      ? 'No stylists in ${selectedSalon.name}'
+                                      : 'No stylists yet',
                                   style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
@@ -713,16 +727,16 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
                                 const SizedBox(height: 8),
                                 Text(
                                   selectedSalon != null
-                                      ? 'Add your first staff member to get started'
-                                      : 'Please select a salon to manage staff',
+                                      ? 'Add your first stylist to get started'
+                                      : 'Please select a salon to manage stylists',
                                   style: TextStyle(color: isDarkMode ? Colors.white38 : Colors.grey[500]),
                                 ),
                                 const SizedBox(height: 24),
                                 if (selectedSalon != null)
                                   ElevatedButton.icon(
-                                    onPressed: _showAddStaffDialog,
+                                    onPressed: _showAddStaffScreen,
                                     icon: const Icon(Icons.add),
-                                    label: const Text('Add Staff Member'),
+                                    label: const Text('Add Stylist'),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: const Color(0xFFB16CEA),
                                       foregroundColor: Colors.white,
@@ -772,7 +786,7 @@ class _StaffMembersScreenState extends ConsumerState<StaffMembersScreen>
       floatingActionButton: staffMembers.isNotEmpty && selectedSalon != null
           ? FloatingActionButton(
               heroTag: 'staff_add_button',
-              onPressed: _showAddStaffDialog,
+              onPressed: _showAddStaffScreen,
               backgroundColor: const Color(0xFFB16CEA),
               child: const Icon(Icons.add, color: Colors.white),
             )

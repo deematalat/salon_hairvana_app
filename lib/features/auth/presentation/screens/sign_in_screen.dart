@@ -390,9 +390,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             isLoading = false;
           });
           
-          // Check if it's a pending approval error
+          // If account is pending approval, navigate to Verify screen
           if (currentError is AccountPendingApprovalException) {
-            // Navigate to verification screen with pending approval flag
             Navigator.of(context).pushReplacement(
               MaterialPageRoute(builder: (_) => const VerifyScreen(isPendingApproval: true)),
             );

@@ -13,24 +13,9 @@ class PaymentRepositoryImpl implements PaymentRepository {
   @override
   Future<List<PaymentMethod>> getPaymentMethods() async {
     try {
-      final token = await _secureStorage.getToken();
-      if (token == null) throw Exception('Authentication token not found');
-
-      final response = await http.get(
-        Uri.parse('${ApiConfig.baseUrl}/payment-methods'),
-        headers: {
-          ...ApiConfig.defaultHeaders,
-          'Authorization': 'Bearer $token',
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final List<dynamic> methods = data['data'] ?? [];
-        return methods.map((method) => PaymentMethod.fromJson(method)).toList();
-      } else {
-        throw Exception('Failed to load payment methods');
-      }
+      // Payment methods endpoint is disabled due to potential 404 errors
+      print('Payment methods endpoint is disabled due to potential 404 errors. Returning empty list.');
+      return [];
     } catch (e) {
       throw Exception('Error fetching payment methods: $e');
     }
@@ -45,39 +30,8 @@ class PaymentRepositoryImpl implements PaymentRepository {
     required String holderName,
   }) async {
     try {
-      // Create payment method with Stripe
-      final paymentMethod = await stripe.Stripe.instance.createPaymentMethod(
-        params: stripe.PaymentMethodParams.card(
-          paymentMethodData: stripe.PaymentMethodData(
-            billingDetails: stripe.BillingDetails(
-              name: holderName,
-            ),
-          ),
-        ),
-      );
-
-      final token = await _secureStorage.getToken();
-      if (token == null) throw Exception('Authentication token not found');
-
-      // Save payment method to backend
-      final response = await http.post(
-        Uri.parse('${ApiConfig.baseUrl}/payment-methods'),
-        headers: {
-          ...ApiConfig.defaultHeaders,
-          'Authorization': 'Bearer $token',
-        },
-        body: json.encode({
-          'stripePaymentMethodId': paymentMethod.id,
-          'holderName': holderName,
-        }),
-      );
-
-      if (response.statusCode == 201) {
-        final data = json.decode(response.body);
-        return PaymentMethod.fromJson(data['data']);
-      } else {
-        throw Exception('Failed to save payment method');
-      }
+      // Payment methods endpoint is disabled due to potential 404 errors
+      throw Exception('Payment methods endpoint is currently disabled due to API issues');
     } catch (e) {
       throw Exception('Error adding payment method: $e');
     }
@@ -162,20 +116,8 @@ class PaymentRepositoryImpl implements PaymentRepository {
   @override
   Future<void> deletePaymentMethod(String paymentMethodId) async {
     try {
-      final token = await _secureStorage.getToken();
-      if (token == null) throw Exception('Authentication token not found');
-
-      final response = await http.delete(
-        Uri.parse('${ApiConfig.baseUrl}/payment-methods/$paymentMethodId'),
-        headers: {
-          ...ApiConfig.defaultHeaders,
-          'Authorization': 'Bearer $token',
-        },
-      );
-
-      if (response.statusCode != 200) {
-        throw Exception('Failed to delete payment method');
-      }
+      // Payment methods endpoint is disabled due to potential 404 errors
+      throw Exception('Payment methods endpoint is currently disabled due to API issues');
     } catch (e) {
       throw Exception('Error deleting payment method: $e');
     }

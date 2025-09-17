@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
 import '../../../../core/utils/logger.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
 import '../providers/staff_provider.dart';
+import '../../../subscriptions/presentation/widgets/subscription_limit_error_dialog.dart';
 
 class AddStaffDialog extends ConsumerStatefulWidget {
   final String salonId;
@@ -158,14 +160,21 @@ class _AddStaffDialogState extends ConsumerState<AddStaffDialog> {
         Navigator.of(context).pop(true); // Return true to indicate success
       }
     } catch (e) {
-      // Show error message to user
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+      // Handle subscription limit errors specially
+      if (e is SubscriptionLimitException) {
+        if (mounted) {
+          showSubscriptionLimitErrorDialog(context, e);
+        }
+      } else {
+        // Show generic error message to user
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
       Logger.error('Error in _submitForm: $e');
     } finally {

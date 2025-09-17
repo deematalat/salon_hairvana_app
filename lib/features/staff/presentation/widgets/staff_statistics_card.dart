@@ -44,7 +44,7 @@ class StaffStatisticsCard extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'Staff Analytics',
+                'Stylist Analytics',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -58,7 +58,7 @@ class StaffStatisticsCard extends ConsumerWidget {
           // Total Staff
           _buildStatRow(
             context,
-            'Total Staff',
+            'Total Stylists',
             '${statistics.total}',
             Icons.people,
             Colors.blue,
@@ -68,7 +68,7 @@ class StaffStatisticsCard extends ConsumerWidget {
           // Active Percentage
           _buildStatRow(
             context,
-            'Active Staff',
+            'Active Stylists',
             '${statistics.activePercentage}%',
             Icons.check_circle,
             Colors.green,

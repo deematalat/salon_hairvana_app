@@ -6,6 +6,7 @@ import '../../domain/usecases/update_hairstyle.dart';
 import '../../domain/usecases/delete_hairstyle.dart';
 import '../../data/repositories/hairstyle_repository_impl.dart';
 import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
+import '../../../../core/utils/logger.dart';
 
 // Repository provider
 final hairstyleRepositoryProvider = Provider<HairstyleRepositoryImpl>((ref) {
@@ -91,12 +92,14 @@ class HairstyleNotifier extends StateNotifier<HairstyleState> {
       
       state = state.copyWith(
         isLoading: false,
-        hairstyles: hairstyles,
+        hairstyles: hairstyles ?? [], // Ensure we always have a list
       );
     } catch (e) {
+      Logger.error('Error loading hairstyles: $e');
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),
+        hairstyles: [], // Ensure we always have a list even on error
       );
     }
   }
@@ -111,12 +114,14 @@ class HairstyleNotifier extends StateNotifier<HairstyleState> {
       
       state = state.copyWith(
         isLoading: false,
-        hairstyles: hairstyles,
+        hairstyles: hairstyles ?? [], // Ensure we always have a list
       );
     } catch (e) {
+      Logger.error('Error loading hairstyles for salon $salonId: $e');
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),
+        hairstyles: [], // Ensure we always have a list even on error
       );
     }
   }
@@ -230,19 +235,37 @@ final hairstyleProvider = StateNotifierProvider<HairstyleNotifier, HairstyleStat
 
 // Filtered hairstyles provider that shows only hairstyles for the selected salon
 final filteredHairstylesProvider = Provider<List<Hairstyle>>((ref) {
-  final hairstyleState = ref.watch(hairstyleProvider);
-  final selectedSalon = ref.watch(selectedSalonProvider);
-  
-  if (selectedSalon == null || hairstyleState.hairstyles.isEmpty) {
-    return [];
+  try {
+    final hairstyleState = ref.watch(hairstyleProvider);
+    final selectedSalon = ref.watch(selectedSalonProvider);
+    
+    // Ensure we have valid data
+    if (selectedSalon == null) {
+      Logger.info('No salon selected, returning empty hairstyles list');
+      return [];
+    }
+    
+    if (hairstyleState.hairstyles.isEmpty) {
+      Logger.info('No hairstyles available, returning empty list');
+      return [];
+    }
+    
+    // Filter hairstyles to only show those belonging to the selected salon
+    final filteredHairstyles = hairstyleState.hairstyles.where((hairstyle) {
+      try {
+        return hairstyle.salonId == selectedSalon.id;
+      } catch (e) {
+        Logger.error('Error filtering hairstyle: $e');
+        return false; // Skip problematic hairstyles
+      }
+    }).toList();
+    
+    Logger.info('Filtered ${filteredHairstyles.length} hairstyles for salon ${selectedSalon.id}');
+    return filteredHairstyles;
+  } catch (e) {
+    Logger.error('Error in filteredHairstylesProvider: $e');
+    return []; // Return empty list on error to prevent crashes
   }
-  
-  // Filter hairstyles to only show those belonging to the selected salon
-  final filteredHairstyles = hairstyleState.hairstyles.where((hairstyle) {
-    return hairstyle.salonId == selectedSalon.id;
-  }).toList();
-  
-  return filteredHairstyles;
 });
 
 // Convenience providers

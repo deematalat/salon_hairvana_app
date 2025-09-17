@@ -6,7 +6,7 @@ class GetMonthlyRevenue {
 
   GetMonthlyRevenue(this.repository);
 
-  Future<MonthlyRevenue> call({int? year, int? month}) {
-    return repository.getMonthlyRevenue(year: year, month: month);
+  Future<MonthlyRevenue> call({String? salonId, int? year, int? month}) {
+    return repository.getMonthlyRevenue(salonId: salonId, year: year, month: month);
   }
 } 

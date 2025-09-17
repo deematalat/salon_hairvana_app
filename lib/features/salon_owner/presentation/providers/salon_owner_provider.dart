@@ -3,6 +3,9 @@ import '../../data/repositories/salon_owner_repository_impl.dart';
 import '../../domain/entities/salon_owner.dart';
 import '../../../../core/models/shared_models.dart';
 import '../../../../core/services/secure_storage_service.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
+import '../../../../core/utils/logger.dart';
+import '../../../../core/providers/salon_change_provider.dart';
 
 // Repository provider
 final salonOwnerRepositoryProvider = Provider<SalonOwnerRepository>((ref) {
@@ -15,12 +18,16 @@ class SalonOwnerState {
   final Salon? selectedSalon;
   final bool isLoading;
   final String? error;
+  final SubscriptionLimitException? subscriptionLimitError;
+  final DateTime? lastLoaded;
 
   SalonOwnerState({
     this.salonOwner,
     this.selectedSalon,
     this.isLoading = false,
     this.error,
+    this.subscriptionLimitError,
+    this.lastLoaded,
   });
 
   SalonOwnerState copyWith({
@@ -28,12 +35,16 @@ class SalonOwnerState {
     Salon? selectedSalon,
     bool? isLoading,
     String? error,
+    SubscriptionLimitException? subscriptionLimitError,
+    DateTime? lastLoaded,
   }) {
     return SalonOwnerState(
       salonOwner: salonOwner ?? this.salonOwner,
       selectedSalon: selectedSalon ?? this.selectedSalon,
       isLoading: isLoading ?? this.isLoading,
-      error: error ?? this.error,
+      error: error,
+      subscriptionLimitError: subscriptionLimitError,
+      lastLoaded: lastLoaded ?? this.lastLoaded,
     );
   }
 }
@@ -45,7 +56,21 @@ class SalonOwnerNotifier extends StateNotifier<SalonOwnerState> {
 
   SalonOwnerNotifier(this._repository) : super(SalonOwnerState());
 
-  Future<void> loadOwnerSalons() async {
+  Future<void> loadOwnerSalons({bool forceRefresh = false}) async {
+    // Prevent duplicate calls if already loading
+    if (state.isLoading) {
+      Logger.info('Salon owner salons already loading, skipping duplicate call');
+      return;
+    }
+    
+    // Check if we have recent data (within last 30 seconds) and don't force refresh
+    if (!forceRefresh && 
+        state.lastLoaded != null && 
+        DateTime.now().difference(state.lastLoaded!).inSeconds < 30) {
+      Logger.info('Salon owner salons data is recent, skipping API call');
+      return;
+    }
+    
     state = state.copyWith(isLoading: true, error: null);
     
     try {
@@ -79,6 +104,7 @@ class SalonOwnerNotifier extends StateNotifier<SalonOwnerState> {
         salonOwner: salonOwner,
         selectedSalon: selectedSalon,
         isLoading: false,
+        lastLoaded: DateTime.now(),
       );
     } catch (e) {
       state = state.copyWith(
@@ -115,6 +141,10 @@ class SalonOwnerNotifier extends StateNotifier<SalonOwnerState> {
 
   void clearError() {
     state = state.copyWith(error: null);
+  }
+
+  void clearSubscriptionLimitError() {
+    state = state.copyWith(subscriptionLimitError: null);
   }
 
   Future<void> clearSelectedSalon() async {
@@ -199,10 +229,19 @@ class SalonOwnerNotifier extends StateNotifier<SalonOwnerState> {
         );
       }
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: e.toString(),
-      );
+      // Handle subscription limit errors specially
+      if (e is SubscriptionLimitException) {
+        state = state.copyWith(
+          isLoading: false,
+          error: e.message,
+          subscriptionLimitError: e,
+        );
+      } else {
+        state = state.copyWith(
+          isLoading: false,
+          error: e.toString(),
+        );
+      }
     }
   }
 
@@ -228,6 +267,18 @@ class SalonOwnerNotifier extends StateNotifier<SalonOwnerState> {
 final salonOwnerProvider = StateNotifierProvider<SalonOwnerNotifier, SalonOwnerState>((ref) {
   final repository = ref.watch(salonOwnerRepositoryProvider);
   return SalonOwnerNotifier(repository);
+});
+
+// Separate listener provider to handle salon change notifications
+final salonOwnerListenerProvider = Provider<void>((ref) {
+  // Listen to salon selection changes and notify the salon change provider
+  ref.listen<SalonOwnerState>(salonOwnerProvider, (previous, next) {
+    print('Salon owner state changed - previous: ${previous?.selectedSalon?.id}, next: ${next.selectedSalon?.id}');
+    if (previous?.selectedSalon?.id != next.selectedSalon?.id && next.selectedSalon != null) {
+      Logger.info('Salon selection changed to: ${next.selectedSalon!.id}');
+      ref.read(salonChangeProvider.notifier).setSalonId(next.selectedSalon!.id);
+    }
+  });
 });
 
 // Convenience providers

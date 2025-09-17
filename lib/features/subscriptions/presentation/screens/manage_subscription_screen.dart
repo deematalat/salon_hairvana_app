@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/subscription_plans_provider.dart';
 import '../widgets/manage_subscription_card.dart';
-import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
+import '../widgets/subscription_usage_widget.dart';
 import '../../domain/entities/current_salon_subscription.dart';
 import 'subscriptions_screen.dart';
 import 'billing_history_screen.dart';
 import 'subscription_usage_screen.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/modern_card.dart';
 
 class ManageSubscriptionScreen extends ConsumerStatefulWidget {
   const ManageSubscriptionScreen({Key? key}) : super(key: key);
@@ -28,7 +31,6 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final subscriptionPlansState = ref.watch(subscriptionPlansNotifierProvider);
-    final selectedSalon = ref.watch(selectedSalonProvider);
     
     // Watch current subscription using owner-based provider
     final currentSubscriptionAsync = ref.watch(ownerCurrentSubscriptionProvider);
@@ -76,10 +78,10 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
             // Current subscription info
             currentSubscriptionAsync.when(
               data: (currentSubscription) => SliverPadding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 sliver: SliverToBoxAdapter(
-                  child: currentSubscription != null
-                      ? _buildCurrentSubscriptionInfo(currentSubscription)
+                  child: (currentSubscription?.isActive == true)
+                      ? _buildCurrentSubscriptionInfo(currentSubscription!)
                       : _buildNoSubscriptionInfo(),
                 ),
               ),
@@ -123,7 +125,7 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
 
             // Quick Actions section
             SliverPadding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               sliver: SliverToBoxAdapter(
                 child: _buildQuickActionsCard(),
               ),
@@ -131,22 +133,23 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
 
             // Available plans section
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               sliver: SliverToBoxAdapter(
                 child: Text(
                   'Available Plans',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
+                    color: theme.brightness == Brightness.dark ? AppColors.onSurfaceDark : AppColors.onSurfaceLight,
                   ),
                 ),
               ),
             ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
 
             // Plans list
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               sliver: subscriptionPlansState.when(
                 data: (plans) => currentSubscriptionAsync.when(
                   data: (currentSubscription) => SliverList(
@@ -239,7 +242,7 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
             ),
 
             // Bottom spacing
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxxl)),
           ],
         ),
       ),
@@ -249,44 +252,38 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
   Widget _buildCurrentSubscriptionInfo(CurrentSalonSubscription subscription) {
     final theme = Theme.of(context);
     
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            theme.primaryColor.withOpacity(0.1),
-            theme.primaryColor.withOpacity(0.05),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.primaryColor.withOpacity(0.2),
-        ),
-      ),
+    return GradientCard(
+      gradientColors: AppColors.primaryGradient,
+      margin: const EdgeInsets.only(bottom: AppSpacing.xxl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.workspace_premium,
-                color: theme.primaryColor,
-                size: 24,
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                ),
+                child: const Icon(
+                  Icons.workspace_premium,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.md),
               Text(
                 'Current Subscription',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
+                  color: Colors.white,
                 ),
               ),
             ],
           ),
           
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -298,34 +295,43 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
                     subscription.plan.name,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: theme.primaryColor,
+                      color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     '\$${subscription.plan.price}/${subscription.plan.billingPeriod}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: Colors.white.withOpacity(0.9),
                     ),
                   ),
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: _getStatusColor(subscription.status).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
                 ),
                 child: Text(
                   subscription.status.toUpperCase(),
-                  style: TextStyle(
-                    color: _getStatusColor(subscription.status),
+                  style: const TextStyle(
+                    color: Colors.white,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
             ],
+          ),
+          
+          const SizedBox(height: AppSpacing.xl),
+          
+          // Usage Overview
+          SubscriptionUsageWidget(
+            usage: subscription.usage,
+            limits: subscription.plan.limits,
           ),
         ],
       ),
@@ -334,33 +340,38 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
 
   Widget _buildNoSubscriptionInfo() {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-      ),
+    return ModernCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.xxl),
       child: Column(
         children: [
-          Icon(
-            Icons.info_outline,
-            color: theme.primaryColor,
-            size: 48,
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: (isDark ? AppColors.primaryLight : AppColors.primary).withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.info_outline,
+              color: isDark ? AppColors.primaryLight : AppColors.primary,
+              size: 48,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             'No Active Subscription',
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
+              color: isDark ? AppColors.onSurfaceDark : AppColors.onSurfaceLight,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'Choose a plan below to get started with premium features',
-            style: theme.textTheme.bodyMedium,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: isDark ? AppColors.onSurfaceVariantDark : AppColors.onSurfaceVariantLight,
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -368,46 +379,16 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
     );
   }
 
-  Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'active':
-        return Colors.green;
-      case 'pending':
-        return Colors.orange;
-      case 'cancelled':
-      case 'expired':
-        return Colors.red;
-      default:
-        return Colors.grey;
-    }
-  }
 
   void _navigateToPlanDetail(String planId) {
-    // Navigate to plan detail if needed
-    // For now, just show a snackbar
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Plan detail for $planId'),
-      ),
-    );
+    // Intentionally left empty to avoid showing placeholder snackbars on tap
   }
 
   Widget _buildQuickActionsCard() {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withOpacity(0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return ModernCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -415,9 +396,10 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
             'Quick Actions',
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
+              color: isDark ? AppColors.onSurfaceDark : AppColors.onSurfaceLight,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           
           // View All Plans Button
           SizedBox(
@@ -433,15 +415,16 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
               icon: const Icon(Icons.workspace_premium),
               label: const Text('View All Plans & Pricing'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF9C27B0),
+                backgroundColor: AppColors.secondary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: AppSpacing.buttonPadding,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSpacing.radiusMd)),
+                elevation: AppSpacing.elevationSm,
               ),
             ),
           ),
           
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           
           // Billing History Button
           SizedBox(
@@ -457,15 +440,16 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
               icon: const Icon(Icons.receipt_long),
               label: const Text('Billing History'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
+                backgroundColor: AppColors.success,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: AppSpacing.buttonPadding,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSpacing.radiusMd)),
+                elevation: AppSpacing.elevationSm,
               ),
             ),
           ),
           
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           
           // Usage Statistics Button
           SizedBox(
@@ -481,10 +465,11 @@ class _ManageSubscriptionScreenState extends ConsumerState<ManageSubscriptionScr
               icon: const Icon(Icons.analytics),
               label: const Text('Usage Statistics'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2196F3),
+                backgroundColor: AppColors.info,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: AppSpacing.buttonPadding,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSpacing.radiusMd)),
+                elevation: AppSpacing.elevationSm,
               ),
             ),
           ),

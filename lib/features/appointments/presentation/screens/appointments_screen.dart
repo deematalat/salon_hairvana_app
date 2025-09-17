@@ -23,10 +23,16 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     
-    // Load appointments after the widget is built
+    // Load appointments when screen is initialized (lazy loading)
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Logger.info('AppointmentsScreen: Loading appointments...');
-      ref.read(appointmentNotifierProvider.notifier).loadAppointments();
+      final appointmentState = ref.read(appointmentNotifierProvider);
+      if (appointmentState.upcomingAppointments.isEmpty && 
+          appointmentState.pastAppointments.isEmpty && 
+          appointmentState.requestAppointments.isEmpty &&
+          !appointmentState.isLoading) {
+        Logger.info('AppointmentsScreen: Loading appointments on initialization...');
+        ref.read(appointmentNotifierProvider.notifier).loadAppointments();
+      }
     });
   }
 
@@ -42,6 +48,8 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     final isTablet = MediaQuery.of(context).size.width > 600;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
+    // Appointments are loaded in initState to prevent infinite loops
+
     Logger.info('AppointmentsScreen: Building UI');
     Logger.info('- Upcoming appointments: ${appointmentState.upcomingAppointments.length}');
     Logger.info('- Past appointments: ${appointmentState.pastAppointments.length}');
@@ -52,7 +60,8 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     // Show error message if there's an error
     if (appointmentState.error != null && !_hasShownError) {
       _hasShownError = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Use Future.microtask instead of addPostFrameCallback to avoid infinite loops
+      Future.microtask(() {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -76,7 +85,8 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     // Show success message if there's a success message
     if (appointmentState.successMessage != null && !_hasShownSuccess) {
       _hasShownSuccess = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Use Future.microtask instead of addPostFrameCallback to avoid infinite loops
+      Future.microtask(() {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -170,16 +180,6 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                         ],
                       ),
                     ),
-                    IconButton(
-                      onPressed: () {
-                        ref.read(appointmentNotifierProvider.notifier).loadAppointments();
-                      },
-                      icon: Icon(
-                        Icons.refresh,
-                        color: Colors.white,
-                        size: isTablet ? 28 : 24,
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -222,6 +222,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                       isTablet,
                       isDarkMode,
                       isRequest: false,
+                      storageKey: 'appointments_upcoming',
                     ),
                     
                     // Past Appointments
@@ -232,6 +233,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                       isTablet,
                       isDarkMode,
                       isRequest: false,
+                      storageKey: 'appointments_past',
                     ),
                     
                     // Appointment Requests
@@ -242,6 +244,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                       isTablet,
                       isDarkMode,
                       isRequest: true,
+                      storageKey: 'appointments_requests',
                     ),
                   ],
                 ),
@@ -259,7 +262,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     IconData emptyIcon,
     bool isTablet,
     bool isDarkMode,
-    {required bool isRequest}
+    {required bool isRequest, required String storageKey}
   ) {
     Logger.info('Building appointments list:');
     Logger.info('- isRequest: $isRequest');
@@ -301,6 +304,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
 
     Logger.info('Building list with ${appointments.length} appointments');
     return ListView.builder(
+      key: PageStorageKey<String>(storageKey),
       padding: EdgeInsets.all(isTablet ? 24 : 16),
       itemCount: appointments.length,
       itemBuilder: (context, index) {

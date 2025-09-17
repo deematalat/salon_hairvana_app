@@ -48,7 +48,7 @@ class _EditStaffDialogState extends ConsumerState<EditStaffDialog> {
     _phoneController = TextEditingController(text: widget.staffMember.phone);
     _experienceController = TextEditingController(text: widget.staffMember.experienceYears.toString());
     _bioController = TextEditingController(text: widget.staffMember.bio ?? '');
-    _commissionController = TextEditingController(text: widget.staffMember.commissionRate);
+    _commissionController = TextEditingController(text: widget.staffMember.commissionRate.toString());
     _hourlyRateController = TextEditingController(
       text: widget.staffMember.hourlyRate?.toString() ?? '',
     );

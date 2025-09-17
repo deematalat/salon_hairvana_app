@@ -7,6 +7,7 @@ import '../../domain/usecases/get_app_settings.dart';
 import '../../domain/usecases/save_app_settings.dart';
 import '../../data/repositories/salon_repository_impl.dart';
 import '../../data/repositories/app_settings_repository_impl.dart';
+import '../../../../core/utils/logger.dart';
 
 // 1. Repository Providers
 final salonRepositoryProvider = Provider<SalonRepositoryImpl>((ref) {
@@ -98,9 +99,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 
   Future<void> loadSettings() async {
-    final salonInfo = await _getSalonInfo();
+    // Disable salon info API call to prevent 404 errors
+    // Salon info is already available from salon owner provider
+    Logger.info('Settings: Skipping salon info API call to prevent 404 errors');
     final appSettings = await _getAppSettings();
-    state = state.copyWith(salonInfo: salonInfo, appSettings: appSettings);
+    state = state.copyWith(appSettings: appSettings);
   }
 
   Future<void> saveSalonInfo(SalonInfo salonInfo) async {

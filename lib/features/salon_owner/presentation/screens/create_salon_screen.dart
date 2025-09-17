@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import '../providers/salon_owner_provider.dart';
 import '../../../mainnav/mainnav_screen.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
+import '../../../subscriptions/presentation/widgets/subscription_limit_error_dialog.dart';
 
 class CreateSalonScreen extends ConsumerStatefulWidget {
   const CreateSalonScreen({super.key});
@@ -274,12 +276,17 @@ class _CreateSalonScreenState extends ConsumerState<CreateSalonScreen>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error creating salon: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        // Handle subscription limit errors specially
+        if (e is SubscriptionLimitException) {
+          showSubscriptionLimitErrorDialog(context, e);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error creating salon: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
     } finally {
       if (mounted) {

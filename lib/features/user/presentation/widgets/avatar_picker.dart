@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import '../providers/user_provider.dart';
@@ -151,10 +152,19 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> with TickerProvider
               child: widget.currentAvatarUrl != null && widget.currentAvatarUrl!.isNotEmpty
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(60),
-                      child: Image.network(
-                        widget.currentAvatarUrl!,
+                      child: CachedNetworkImage(
+                        imageUrl: widget.currentAvatarUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
+                        placeholder: (context, url) => Container(
+                          color: Colors.white.withOpacity(0.2),
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              strokeWidth: 2,
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, error, stackTrace) {
                           return _buildAvatarPlaceholder();
                         },
                       ),

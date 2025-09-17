@@ -17,5 +17,6 @@ abstract class SubscriptionPlansRepository {
   Future<UpgradePaymentIntentResponse> createDowngradePaymentIntent(Map<String, dynamic> paymentRequestData);
   Future<Map<String, dynamic>> subscribe(String planId);
   Future<Map<String, dynamic>> createPayment(String planId);
+  Future<Map<String, dynamic>> cancelSubscription();
 }
 

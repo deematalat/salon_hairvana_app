@@ -51,8 +51,26 @@ class AuthRepositoryImpl implements AuthRepository {
           Logger.info('Login successful for user: ${loginResponse.user.name}');
           return loginResponse;
         } else {
-          Logger.error('Login failed: ${loginResponse.token}');
-          throw InvalidCredentialsException();
+          // Even on success:false some backends include tokens; persist if present
+          final token = jsonResponse['accessToken'] ?? jsonResponse['token'];
+          final refresh = jsonResponse['refreshToken'];
+          final userJson = jsonResponse['user'];
+          if (token is String && token.isNotEmpty) {
+            await _storage.saveToken(token);
+            Logger.info('Stored access token from error body: ${token.substring(0, 20)}...');
+          }
+          if (refresh is String && refresh.isNotEmpty) {
+            await _storage.saveRefreshToken(refresh);
+          }
+          if (userJson is Map<String, dynamic>) {
+            try {
+              final user = User.fromJson(userJson);
+              await _storage.saveUserData(json.encode(user.toJson()));
+            } catch (_) {}
+          }
+
+          // Throw a parsed error (e.g., pending approval)
+          throw ErrorHandler.parseAuthError(jsonResponse, response.statusCode);
         }
       } else {
         Logger.error('Login failed with status: ${response.statusCode}');
@@ -61,9 +79,25 @@ class AuthRepositoryImpl implements AuthRepository {
         try {
           final errorBody = json.decode(response.body);
           Logger.info('Parsed error body: $errorBody');
-          
-          // Check if it's a simple error response
+
+          // Persist tokens if backend returns them even on non-200 (e.g., pending approval)
           if (errorBody is Map<String, dynamic>) {
+            final token = errorBody['accessToken'] ?? errorBody['token'];
+            final refresh = errorBody['refreshToken'];
+            final userJson = errorBody['user'];
+            if (token is String && token.isNotEmpty) {
+              await _storage.saveToken(token);
+              Logger.info('Stored access token from non-200 response: ${token.substring(0, 20)}...');
+            }
+            if (refresh is String && refresh.isNotEmpty) {
+              await _storage.saveRefreshToken(refresh);
+            }
+            if (userJson is Map<String, dynamic>) {
+              try {
+                final user = User.fromJson(userJson);
+                await _storage.saveUserData(json.encode(user.toJson()));
+              } catch (_) {}
+            }
             throw ErrorHandler.parseAuthError(errorBody, response.statusCode);
           } else {
             throw ErrorHandler.parseAuthError(response.body, response.statusCode);

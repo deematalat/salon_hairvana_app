@@ -232,9 +232,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       );
                       
                       if (success) {
-                        // Navigate to verification screen
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => const VerifyScreen()),
+                        // Navigate to login screen instead of verification
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Account created. Please sign in to continue.'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const SignInScreen()),
+                          (route) => false,
                         );
                       }
                     },

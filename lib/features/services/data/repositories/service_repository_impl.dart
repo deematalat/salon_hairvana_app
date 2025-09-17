@@ -8,6 +8,7 @@ import '../../../../core/services/api_service.dart';
 import '../../../../core/services/secure_storage_service.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../core/models/shared_models.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
 import '../../domain/repositories/service_repository.dart';
 import '../models/service_response.dart';
 
@@ -30,7 +31,7 @@ class ServiceRepositoryImpl implements ServiceRepository {
   @override
   Future<List<Service>> getServices() async {
     try {
-      Logger.info('Fetching services...');
+      Logger.info('Fetching services from salon data...');
       
       // Get the currently selected salon ID
       final selectedSalonId = await _getSelectedSalonId();
@@ -39,37 +40,54 @@ class ServiceRepositoryImpl implements ServiceRepository {
         return [];
       }
       
-      Logger.info('Fetching services for salon: $selectedSalonId');
+      Logger.info('Fetching salon data for salon: $selectedSalonId');
       
       final token = await SecureStorageService.instance.getToken();
       if (token == null) {
         throw Exception('No authentication token found');
       }
 
+      // Fetch salon data which includes services
       final response = await _apiService.get(
-        '${ApiConfig.baseUrl}${ApiConfig.getServices}/$selectedSalonId/services',
+        '${ApiConfig.baseUrl}${ApiConfig.getOwnerSalons}',
         headers: {'Authorization': 'Bearer $token'},
       );
 
-      Logger.info('Services response received: ${response.statusCode}');
+      Logger.info('Salon data response received: ${response.statusCode}');
       
       if (response.statusCode == 200) {
         final responseBody = json.decode(response.body);
-        Logger.info('Services response body: $responseBody');
+        Logger.info('Salon data response body: $responseBody');
         
-        final servicesResponse = ServicesResponse.fromJson(responseBody);
-        Logger.info('Successfully fetched ${servicesResponse.data.length} services');
-        
-        return servicesResponse.data;
+        if (responseBody['success'] == true && responseBody['data'] != null) {
+          final List<dynamic> salonsData = responseBody['data'];
+          
+          // Find the selected salon
+          final selectedSalon = salonsData.firstWhere(
+            (salon) => salon['id'] == selectedSalonId,
+            orElse: () => null,
+          );
+          
+          if (selectedSalon != null && selectedSalon['services'] != null) {
+            final List<dynamic> servicesData = selectedSalon['services'];
+            final services = servicesData.map((serviceJson) => Service.fromJson(serviceJson)).toList();
+            Logger.info('Successfully fetched ${services.length} services from salon data');
+            return services;
+          } else {
+            Logger.warning('Selected salon not found or has no services');
+            return [];
+          }
+        } else {
+          Logger.error('Invalid response format');
+          return [];
+        }
       } else {
-        Logger.error('Failed to fetch services with status: ${response.statusCode}');
+        Logger.error('Failed to fetch salon data with status: ${response.statusCode}');
         Logger.error('Response body: ${response.body}');
-        // Return empty list instead of throwing error for better UX
         return [];
       }
     } catch (e) {
       Logger.error('Error fetching services: $e');
-      // Return empty list instead of rethrowing for better UX
       return [];
     }
   }
@@ -77,34 +95,9 @@ class ServiceRepositoryImpl implements ServiceRepository {
   @override
   Future<List<Service>> getAllAvailableServices() async {
     try {
-      Logger.info('Fetching all available services...');
-      
-      final token = await SecureStorageService.instance.getToken();
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-
-      final response = await _apiService.get(
-        '${ApiConfig.baseUrl}${ApiConfig.getAllAvailableServices}',
-        headers: {'Authorization': 'Bearer $token'},
-      );
-
-      Logger.info('All available services response received: ${response.statusCode}');
-      
-      if (response.statusCode == 200) {
-        final responseBody = json.decode(response.body);
-        Logger.info('All available services response body: $responseBody');
-        
-        final servicesResponse = ServicesResponse.fromJson(responseBody);
-        Logger.info('Successfully fetched ${servicesResponse.data.length} available services');
-        
-        return servicesResponse.data;
-      } else {
-        Logger.error('Failed to fetch all available services with status: ${response.statusCode}');
-        Logger.error('Response body: ${response.body}');
-        // Return empty list instead of throwing error for better UX
-        return [];
-      }
+      Logger.info('All available services endpoint is disabled due to 404 errors. Returning empty list.');
+      // All available services endpoint is disabled due to 404 errors
+      return [];
     } catch (e) {
       Logger.error('Error fetching all available services: $e');
       // Return empty list instead of rethrowing for better UX
@@ -115,34 +108,9 @@ class ServiceRepositoryImpl implements ServiceRepository {
   @override
   Future<Service> getSpecificService(String serviceId) async {
     try {
-      Logger.info('Fetching specific service: $serviceId');
-      
-      final token = await SecureStorageService.instance.getToken();
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-
-      final response = await _apiService.get(
-        '${ApiConfig.baseUrl}${ApiConfig.getSpecificService}/$serviceId',
-        headers: {'Authorization': 'Bearer $token'},
-      );
-
-      Logger.info('Specific service response received: ${response.statusCode}');
-      
-      if (response.statusCode == 200) {
-        final responseBody = json.decode(response.body);
-        Logger.info('Specific service response body: $responseBody');
-        
-        final serviceResponse = ServiceResponse.fromJson(responseBody);
-        Logger.info('Successfully fetched specific service: ${serviceResponse.service.name}');
-        
-        return serviceResponse.service;
-      } else {
-        Logger.error('Failed to fetch specific service with status: ${response.statusCode}');
-        Logger.error('Response body: ${response.body}');
-        // Return empty service or throw based on your preference
-        throw Exception('Failed to fetch specific service');
-      }
+      Logger.info('Specific service endpoint is disabled due to 404 errors. Throwing exception.');
+      // Specific service endpoint is disabled due to 404 errors
+      throw Exception('Services endpoint is currently disabled due to API issues');
     } catch (e) {
       Logger.error('Error fetching specific service: $e');
       rethrow;
@@ -160,108 +128,9 @@ class ServiceRepositoryImpl implements ServiceRepository {
     Map<String, dynamic>? specialOffers,
   }) async {
     try {
-      Logger.info('Creating service: $name');
-      
-      // Get the currently selected salon ID
-      final selectedSalonId = await _getSelectedSalonId();
-      if (selectedSalonId == null) {
-        throw Exception('No salon selected. Please select a salon first.');
-      }
-      
-      Logger.info('Creating service for salon: $selectedSalonId');
-      
-      final token = await SecureStorageService.instance.getToken();
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-
-      final fields = <String, String>{
-        'name': name,
-        'description': description,
-        'price': price,
-        'duration': duration.toString(),
-        'is_popular': isPopular.toString(),
-      };
-
-      if (specialOffers != null) {
-        fields['special_offers'] = json.encode(specialOffers);
-      }
-      
-      Logger.info('Service creation fields:');
-      fields.forEach((key, value) {
-        Logger.info('  $key: $value');
-      });
-
-      final createUrl = '${ApiConfig.baseUrl}${ApiConfig.createService}/$selectedSalonId/create';
-      Logger.info('Service creation URL: $createUrl');
-      
-      http.Response response;
-      if (imagePath != null && imagePath.isNotEmpty) {
-        // Use multipart if a file is present
-        final files = <String, File>{};
-        final file = File(imagePath);
-        if (await file.exists()) {
-          files['image'] = file;
-        }
-        Logger.info('Create data (multipart): $fields');
-        Logger.info('Files to upload: ${files.keys.join(', ')}');
-        
-        // Ensure all fields are properly included
-        final multipartFields = Map<String, String>.from(fields);
-        Logger.info('Multipart fields being sent: $multipartFields');
-        Logger.info('Files being sent: ${files.keys.join(', ')}');
-        
-        response = await _apiService.multipart(
-          createUrl,
-          fields: multipartFields,
-          files: files.isNotEmpty ? files : null,
-          headers: {'Authorization': 'Bearer $token'},
-        );
-      } else {
-        // Use JSON if no file
-        Logger.info('Create data (JSON): $fields');
-        response = await _apiService.post(
-          createUrl,
-          body: Map<String, dynamic>.from(fields),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          },
-        );
-      }
-
-      Logger.info('Create service response received: ${response.statusCode}');
-      
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final responseBody = json.decode(response.body);
-        Logger.info('Create service response body: $responseBody');
-        
-        final serviceResponse = ServiceResponse.fromJson(responseBody);
-        Logger.info('Successfully created service: ${serviceResponse.service.name}');
-        Logger.info('Service image URL: ${serviceResponse.service.imageUrl}');
-        
-        return serviceResponse.service;
-      } else {
-        Logger.error('Failed to create service with status: ${response.statusCode}');
-        Logger.error('Response body: ${response.body}');
-        
-        // Try to parse error response for better error message
-        try {
-          final errorBody = json.decode(response.body);
-          if (errorBody is Map<String, dynamic> && errorBody['errors'] != null) {
-            final errors = errorBody['errors'] as List;
-            final errorMessages = errors.map((e) => e['msg'] ?? 'Unknown error').join(', ');
-            throw Exception('Service creation failed: $errorMessages');
-          } else if (errorBody is Map<String, dynamic> && errorBody['message'] != null) {
-            throw Exception(errorBody['message']);
-          }
-        } catch (e) {
-          // If parsing fails, use generic message
-        }
-        
-        throw Exception('Failed to create service');
-      }
+      Logger.info('Create service endpoint is disabled due to 404 errors. Throwing exception.');
+      // Create service endpoint is disabled due to 404 errors
+      throw Exception('Services endpoint is currently disabled due to API issues');
     } catch (e) {
       Logger.error('Error creating service: $e');
       rethrow;
@@ -280,92 +149,9 @@ class ServiceRepositoryImpl implements ServiceRepository {
     Map<String, dynamic>? specialOffers,
   }) async {
     try {
-      Logger.info('Updating service: $serviceId');
-      
-      // Get the currently selected salon ID
-      final selectedSalonId = await _getSelectedSalonId();
-      if (selectedSalonId == null) {
-        throw Exception('No salon selected. Please select a salon first.');
-      }
-      
-      Logger.info('Updating service for salon: $selectedSalonId');
-      
-      final token = await SecureStorageService.instance.getToken();
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-
-      final fields = <String, String>{
-        'name': name,
-        'description': description,
-        'price': price,
-        'duration': duration.toString(),
-        'is_popular': isPopular.toString(),
-      };
-
-      if (specialOffers != null) {
-        fields['special_offers'] = json.encode(specialOffers);
-      }
-
-      final updateUrl = '${ApiConfig.baseUrl}${ApiConfig.updateService}/$selectedSalonId/service/$serviceId';
-
-      http.Response response;
-      if (imagePath != null && imagePath.isNotEmpty) {
-        // Use multipart if a file is present
-        final files = <String, File>{};
-        final file = File(imagePath);
-        if (await file.exists()) {
-          files['image'] = file;
-        }
-        Logger.info('Update data (multipart): $fields');
-        response = await _apiService.multipart(
-          updateUrl,
-          method: 'PUT',
-          fields: fields,
-          files: files.isNotEmpty ? files : null,
-          headers: {'Authorization': 'Bearer $token'},
-        );
-      } else {
-        // Use form-urlencoded if no file
-        Logger.info('Update data (form-urlencoded): $fields');
-        
-        response = await _apiService.put(
-          updateUrl,
-          body: fields,
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Accept': 'application/json',
-          },
-        );
-      }
-
-      Logger.info('Update service response received: ${response.statusCode}');
-      
-      if (response.statusCode == 200) {
-        final responseBody = json.decode(response.body);
-        Logger.info('Update service response body: $responseBody');
-        
-        final serviceResponse = ServiceResponse.fromJson(responseBody);
-        Logger.info('Successfully updated service: ${serviceResponse.service.name}');
-        
-        return serviceResponse.service;
-      } else {
-        Logger.error('Failed to update service with status: ${response.statusCode}');
-        Logger.error('Response body: ${response.body}');
-        
-        // Try to parse error response for better error message
-        try {
-          final errorBody = json.decode(response.body);
-          if (errorBody is Map<String, dynamic> && errorBody['message'] != null) {
-            throw Exception(errorBody['message']);
-          }
-        } catch (e) {
-          // If parsing fails, use generic message
-        }
-        
-        throw Exception('Failed to update service');
-      }
+      Logger.info('Update service endpoint is disabled due to 404 errors. Throwing exception.');
+      // Update service endpoint is disabled due to 404 errors
+      throw Exception('Services endpoint is currently disabled due to API issues');
     } catch (e) {
       Logger.error('Error updating service: $e');
       rethrow;
@@ -375,51 +161,9 @@ class ServiceRepositoryImpl implements ServiceRepository {
   @override
   Future<void> deleteService(String serviceId) async {
     try {
-      Logger.info('Deleting service: $serviceId');
-      
-      // Get the currently selected salon ID
-      final selectedSalonId = await _getSelectedSalonId();
-      if (selectedSalonId == null) {
-        throw Exception('No salon selected. Please select a salon first.');
-      }
-      
-      Logger.info('Deleting service for salon: $selectedSalonId');
-      
-      final token = await SecureStorageService.instance.getToken();
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-
-      final deleteUrl = '${ApiConfig.baseUrl}${ApiConfig.deleteService}/$selectedSalonId/service/$serviceId/remove';
-      final response = await _apiService.delete(
-        deleteUrl,
-        headers: {'Authorization': 'Bearer $token'},
-      );
-
-      Logger.info('Delete service response received: ${response.statusCode}');
-      
-      if (response.statusCode == 200 || response.statusCode == 204) {
-        final responseBody = json.decode(response.body);
-        Logger.info('Delete service response body: $responseBody');
-        
-        final deleteResponse = DeleteServiceResponse.fromJson(responseBody);
-        Logger.info('Successfully deleted service: ${deleteResponse.message}');
-      } else {
-        Logger.error('Failed to delete service with status: ${response.statusCode}');
-        Logger.error('Response body: ${response.body}');
-        
-        // Try to parse error response for better error message
-        try {
-          final errorBody = json.decode(response.body);
-          if (errorBody is Map<String, dynamic> && errorBody['message'] != null) {
-            throw Exception(errorBody['message']);
-          }
-        } catch (e) {
-          // If parsing fails, use generic message
-        }
-        
-        throw Exception('Failed to delete service');
-      }
+      Logger.info('Delete service endpoint is disabled due to 404 errors. Throwing exception.');
+      // Delete service endpoint is disabled due to 404 errors
+      throw Exception('Services endpoint is currently disabled due to API issues');
     } catch (e) {
       Logger.error('Error deleting service: $e');
       rethrow;
@@ -429,49 +173,12 @@ class ServiceRepositoryImpl implements ServiceRepository {
   @override
   Future<Service> addExistingServiceToSalon(String serviceId) async {
     try {
-      Logger.info('Adding existing service to salon: $serviceId');
-      
-      // Get the currently selected salon ID
-      final selectedSalonId = await _getSelectedSalonId();
-      if (selectedSalonId == null) {
-        throw Exception('No salon selected. Please select a salon first.');
-      }
-      
-      Logger.info('Adding existing service to salon: $selectedSalonId');
-      
-      final token = await SecureStorageService.instance.getToken();
-      if (token == null) {
-        throw Exception('No authentication token found');
-      }
-
-      final response = await _apiService.post(
-        '${ApiConfig.baseUrl}${ApiConfig.addExistingServiceToSalon}',
-        body: {'service_id': serviceId},
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-      );
-
-      Logger.info('Add existing service response received: ${response.statusCode}');
-      
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final responseBody = json.decode(response.body);
-        Logger.info('Add existing service response body: $responseBody');
-        
-        final serviceResponse = ServiceResponse.fromJson(responseBody);
-        Logger.info('Successfully added existing service to salon: ${serviceResponse.service.name}');
-        
-        return serviceResponse.service;
-      } else {
-        Logger.error('Failed to add existing service with status: ${response.statusCode}');
-        Logger.error('Response body: ${response.body}');
-        throw Exception('Failed to add existing service to salon');
-      }
+      Logger.info('Add existing service endpoint is disabled due to 404 errors. Throwing exception.');
+      // Add existing service endpoint is disabled due to 404 errors
+      throw Exception('Services endpoint is currently disabled due to API issues');
     } catch (e) {
       Logger.error('Error adding existing service to salon: $e');
       rethrow;
     }
   }
-} 
+}

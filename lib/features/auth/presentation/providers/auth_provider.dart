@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/models/auth_models.dart';
 import '../../../../core/services/api_service.dart';
+import '../../../../core/services/secure_storage_service.dart';
+import '../../../../core/services/firebase_messaging_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 
@@ -46,6 +48,7 @@ class AuthState {
 // Auth notifier
 class AuthNotifier extends StateNotifier<AuthState> {
   final AuthRepository _authRepository;
+  final FirebaseMessagingService _firebaseMessaging = FirebaseMessagingService();
 
   AuthNotifier(this._authRepository) : super(AuthState()) {
     // Check for stored authentication on initialization
@@ -89,6 +92,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final response = await _authRepository.login(email, password);
       
       if (response.success) {
+        // Get device token after successful login
+        await _getAndLogDeviceToken();
+        
         state = state.copyWith(
           isLoading: false,
           isAuthenticated: true,
@@ -131,12 +137,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final response = await _authRepository.register(name, email, password, confirmPassword, salonName, phone);
       
       if (response.success) {
+        // Get device token after successful registration
+        await _getAndLogDeviceToken();
+        
         state = state.copyWith(
           isLoading: false,
           isAuthenticated: true,
           user: response.user,
           token: response.token,
         );
+        // Mark this user as new for first-launch promo
+        try {
+          if (response.user != null) {
+            await SecureStorageService.saveNewUserFlagForUser(response.user!.id, true);
+          }
+        } catch (_) {}
         return true;
       } else {
         state = state.copyWith(
@@ -220,7 +235,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       // Try to refresh the token
       final success = await _authRepository.refreshToken();
-      
       if (success) {
         // Get updated user data after token refresh
         final user = await _authRepository.getCurrentUser();
@@ -262,6 +276,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
         error: e.toString(),
       );
       return false;
+    }
+  }
+
+  /// Get and log device token for push notifications
+  Future<void> _getAndLogDeviceToken() async {
+    try {
+      final deviceToken = await _firebaseMessaging.getDeviceToken();
+      if (deviceToken != null) {
+        print('🔔 Device Token Retrieved: $deviceToken');
+        print('📱 User logged in successfully with device token');
+      } else {
+        print('❌ Failed to retrieve device token');
+      }
+    } catch (e) {
+      print('❌ Error retrieving device token: $e');
     }
   }
 }

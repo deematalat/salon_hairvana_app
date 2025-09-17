@@ -7,6 +7,8 @@ class SecureStorageService {
   static const String _selectedSalonIdKey = 'selected_salon_id';
   static const String _lastSelectedSalonIdKey = 'last_selected_salon_id';
   static const String _onboardingCompletedKey = 'onboarding_completed';
+  static const String _advancedPromoShownKey = 'advanced_promo_shown';
+  static const String _newUserFlagKey = 'new_user_flag';
   
   static SecureStorageService? _instance;
   static SecureStorageService get instance => _instance ??= SecureStorageService._();
@@ -81,6 +83,57 @@ class SecureStorageService {
   static Future<void> clearOnboardingCompletion() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_onboardingCompletedKey);
+  }
+
+  // Advanced features promo tracking
+  static Future<void> saveAdvancedPromoShown(bool shown) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_advancedPromoShownKey, shown);
+  }
+
+  static Future<bool> isAdvancedPromoShown() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_advancedPromoShownKey) ?? false;
+  }
+
+  // User-scoped advanced promo tracking (preferred)
+  static String _advancedPromoKeyForUser(String userId) => '${_advancedPromoShownKey}_$userId';
+
+  static Future<void> saveAdvancedPromoShownForUser(String userId, bool shown) async {
+    if (userId.isEmpty) {
+      return saveAdvancedPromoShown(shown);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_advancedPromoKeyForUser(userId), shown);
+  }
+
+  static Future<bool> isAdvancedPromoShownForUser(String userId) async {
+    if (userId.isEmpty) {
+      return isAdvancedPromoShown();
+    }
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_advancedPromoKeyForUser(userId)) ?? false;
+  }
+
+  // New-user per-user flag
+  static String _newUserKeyForUser(String userId) => '${_newUserFlagKey}_$userId';
+
+  static Future<void> saveNewUserFlagForUser(String userId, bool isNew) async {
+    if (userId.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_newUserKeyForUser(userId), isNew);
+  }
+
+  static Future<bool> isNewUserFlagForUser(String userId) async {
+    if (userId.isEmpty) return false;
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_newUserKeyForUser(userId)) ?? false;
+  }
+
+  static Future<void> clearNewUserFlagForUser(String userId) async {
+    if (userId.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_newUserKeyForUser(userId));
   }
   
   Future<void> clearAll() async {

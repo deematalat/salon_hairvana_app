@@ -37,19 +37,19 @@ class SubscriptionUsageData {
   // Usage percentage calculations
   double get staffUsagePercentage => usage.staffUsagePercentage;
   double get bookingsUsagePercentage => usage.bookingsUsagePercentage;
-  double get locationsUsagePercentage => usage.locationsUsagePercentage;
+  double get salonsUsagePercentage => usage.salonsUsagePercentage;
 
   // Limit checking
   bool get isStaffLimitReached => usage.isStaffLimitReached;
   bool get isBookingsLimitReached => usage.isBookingsLimitReached;
-  bool get isLocationsLimitReached => usage.isLocationsLimitReached;
+  bool get isSalonsLimitReached => usage.isSalonsLimitReached;
 
   // Get overall usage warning level (0-1 scale)
   double get overallUsageLevel {
     final percentages = [
       staffUsagePercentage,
       bookingsUsagePercentage,
-      locationsUsagePercentage,
+      salonsUsagePercentage,
     ];
     
     // Return the highest usage percentage
@@ -69,39 +69,49 @@ class SubscriptionUsageData {
 class UsageStats {
   final int staff;
   final int bookings;
-  final int locations;
+  final int salons;  // Changed from locations to salons to match API
   final dynamic staffLimit;  // Can be int or string
   final dynamic bookingsLimit;  // Can be int or string
-  final dynamic locationsLimit;  // Can be int or string
+  final dynamic salonsLimit;  // Changed from locationsLimit to salonsLimit to match API
 
   const UsageStats({
     required this.staff,
     required this.bookings,
-    required this.locations,
+    required this.salons,
     required this.staffLimit,
     required this.bookingsLimit,
-    required this.locationsLimit,
+    required this.salonsLimit,
   });
 
   factory UsageStats.fromJson(Map<String, dynamic> json) {
     return UsageStats(
-      staff: json['staff'] ?? 0,
-      bookings: json['bookings'] ?? 0,
-      locations: json['locations'] ?? 0,
-      staffLimit: json['staffLimit'] ?? 0,
-      bookingsLimit: json['bookingsLimit'] ?? 0,
-      locationsLimit: json['locationsLimit'] ?? 0,
+      staff: _parseInt(json['staff']),
+      bookings: _parseInt(json['bookings']),
+      salons: _parseInt(json['salons']),  // Changed from locations to salons
+      staffLimit: _parseInt(json['staffLimit']),
+      bookingsLimit: _parseInt(json['bookingsLimit']),
+      salonsLimit: _parseInt(json['salonsLimit']),  // Changed from locationsLimit to salonsLimit
     );
+  }
+
+  static int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is String) {
+      if (value.toLowerCase() == 'unlimited') return -1;
+      return int.tryParse(value) ?? 0;
+    }
+    return 0;
   }
 
   Map<String, dynamic> toJson() {
     return {
       'staff': staff,
       'bookings': bookings,
-      'locations': locations,
+      'salons': salons,
       'staffLimit': staffLimit,
       'bookingsLimit': bookingsLimit,
-      'locationsLimit': locationsLimit,
+      'salonsLimit': salonsLimit,
     };
   }
 
@@ -136,10 +146,10 @@ class UsageStats {
     return bookings >= limit;
   }
 
-  bool get isLocationsLimitReached {
-    if (_isUnlimited(locationsLimit)) return false;
-    final limit = _parseLimit(locationsLimit) ?? 0;
-    return locations >= limit;
+  bool get isSalonsLimitReached {
+    if (_isUnlimited(salonsLimit)) return false;
+    final limit = _parseLimit(salonsLimit) ?? 0;
+    return salons >= limit;
   }
 
   // Usage percentage calculations
@@ -155,10 +165,10 @@ class UsageStats {
     return (bookings / limit).clamp(0.0, double.infinity);
   }
 
-  double get locationsUsagePercentage {
-    if (_isUnlimited(locationsLimit)) return 0.0;
-    final limit = _parseLimit(locationsLimit) ?? 1;
-    return (locations / limit).clamp(0.0, double.infinity);
+  double get salonsUsagePercentage {
+    if (_isUnlimited(salonsLimit)) return 0.0;
+    final limit = _parseLimit(salonsLimit) ?? 1;
+    return (salons / limit).clamp(0.0, double.infinity);
   }
 
   // Get remaining allowances
@@ -174,10 +184,10 @@ class UsageStats {
     return (limit - bookings).clamp(0, limit);
   }
 
-  int get remainingLocations {
-    if (_isUnlimited(locationsLimit)) return -1;
-    final limit = _parseLimit(locationsLimit) ?? 0;
-    return (limit - locations).clamp(0, limit);
+  int get remainingSalons {
+    if (_isUnlimited(salonsLimit)) return -1;
+    final limit = _parseLimit(salonsLimit) ?? 0;
+    return (limit - salons).clamp(0, limit);
   }
 
   // Format usage display strings
@@ -197,12 +207,12 @@ class UsageStats {
     return '$bookings / $limit';
   }
 
-  String get locationsUsageDisplay {
-    if (_isUnlimited(locationsLimit)) {
-      return '$locations / Unlimited';
+  String get salonsUsageDisplay {
+    if (_isUnlimited(salonsLimit)) {
+      return '$salons / Unlimited';
     }
-    final limit = _parseLimit(locationsLimit) ?? 0;
-    return '$locations / $limit';
+    final limit = _parseLimit(salonsLimit) ?? 0;
+    return '$salons / $limit';
   }
 }
 

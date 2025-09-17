@@ -5,7 +5,6 @@ import '../widgets/subscription_plan_card.dart';
 import 'subscription_plan_detail_screen.dart';
 import '../../../payment/presentation/screens/subscription_payment_screen.dart';
 import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
-import '../../domain/entities/current_salon_subscription.dart';
 
 class SubscriptionsScreen extends ConsumerStatefulWidget {
   const SubscriptionsScreen({Key? key}) : super(key: key);
@@ -38,8 +37,9 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       backgroundColor: theme.scaffoldBackgroundColor,
       body: RefreshIndicator(
         onRefresh: () async {
-          // Refresh subscriptions data
+          // Refresh subscriptions data and current subscription
           await ref.read(subscriptionPlansNotifierProvider.notifier).loadSubscriptionPlans();
+          ref.invalidate(ownerCurrentSubscriptionProvider);
         },
         child: CustomScrollView(
           slivers: [
@@ -84,13 +84,16 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       
                       return currentSubscriptionAsync.when(
                         data: (currentSubscription) {
-                          final isCurrentPlan = currentSubscription?.plan.id == plan.id;
+                          final isCurrentPlan =
+                              (currentSubscription?.isActive == true) &&
+                              (currentSubscription?.plan.id == plan.id);
                           final isLoading = _loadingPlanId == plan.id;
                           
                           return SubscriptionPlanCard(
                             plan: plan,
                             isCurrentPlan: isCurrentPlan,
                             isLoading: isLoading,
+                            currentSubscription: currentSubscription,
                             onSubscribe: () => _handleSubscribe(plan.id),
                             onTap: () => _navigateToPlanDetail(plan.id),
                           );
@@ -198,8 +201,9 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       );
 
       if (result == true) {
-        // Payment successful, refresh subscription data
+        // Payment successful, refresh subscription data and current subscription
         await ref.read(subscriptionPlansNotifierProvider.notifier).loadSubscriptionPlans();
+        ref.invalidate(ownerCurrentSubscriptionProvider);
         
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

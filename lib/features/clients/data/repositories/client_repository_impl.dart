@@ -25,171 +25,181 @@ class ClientRepositoryImpl implements ClientRepository {
   @override
   Future<List<Client>> getClients() async {
     try {
-      Logger.info('Fetching clients from transaction history...');
+      Logger.info('Fetching clients for selected salon...');
       
       // Get the currently selected salon ID
       final selectedSalonId = await _getSelectedSalonId();
-      if (selectedSalonId == null) {
-        Logger.warning('No salon selected, returning empty clients list');
-        return [];
+      if (selectedSalonId == null || selectedSalonId.isEmpty) {
+        Logger.warning('No salon selected, returning empty list');
+        throw Exception('No salon selected. Please select a salon first.');
       }
       
-      Logger.info('Fetching clients for salon: $selectedSalonId');
+      Logger.info('Selected salon ID: $selectedSalonId');
+      return await getClientsBySalon(selectedSalonId);
+    } catch (e) {
+      Logger.error('Error fetching clients: $e');
+      rethrow; // Re-throw to let the provider handle the error properly
+    }
+  }
+
+  @override
+  Future<List<Client>> getClientsBySalon(String salonId) async {
+    try {
+      Logger.info('Fetching clients for salon: $salonId');
       
       final token = await SecureStorageService.instance.getToken();
       if (token == null) {
         throw Exception('No authentication token found');
       }
 
-      // Use the transaction history API to get all transactions
       final response = await _apiService.get(
-        '${ApiConfig.baseUrl}/$selectedSalonId/transaction-history?page=1&limit=100',
+        '${ApiConfig.baseUrl}${ApiConfig.getClientsBySalon}/$salonId',
         headers: {'Authorization': 'Bearer $token'},
       );
 
-      Logger.info('Transaction history response received: ${response.statusCode}');
+      Logger.info('Clients response received: ${response.statusCode}');
       
       if (response.statusCode == 200) {
         final responseBody = json.decode(response.body);
-        Logger.info('Transaction history response body: $responseBody');
+        Logger.info('Clients response body: $responseBody');
         
         if (responseBody['success'] == true && responseBody['data'] != null) {
-          final transactions = responseBody['data']['transactions'] as List<dynamic>;
-          
-          // Extract unique clients from transactions
-          final Map<String, Client> uniqueClients = {};
-          
-          for (final transaction in transactions) {
-            final appointment = transaction['appointment'];
-            final user = appointment['user'];
-            
-            final clientId = user['id'];
-            final clientName = user['name'];
-            final clientEmail = user['email'];
-            final clientPhone = user['phone'];
-            final clientAvatar = user['avatar'];
-            
-            // Create client initials from name
-            final initials = _getInitials(clientName);
-            
-            // Get last visit date from transaction
-            final paymentDate = DateTime.tryParse(transaction['payment_date'] ?? '');
-            final lastVisit = paymentDate != null ? _formatLastVisit(paymentDate) : 'Unknown';
-            
-            // Only add if not already in the map (unique clients)
-            if (!uniqueClients.containsKey(clientId)) {
-              uniqueClients[clientId] = Client(
-                id: clientId,
-                initials: initials,
-                name: clientName,
-                email: clientEmail,
-                phone: clientPhone,
-                avatar: clientAvatar,
-                lastVisit: lastVisit,
-                totalVisits: 1, // Will be updated in the next step
-              );
-            } else {
-              // Update visit count for existing client
-              final existingClient = uniqueClients[clientId]!;
-              uniqueClients[clientId] = Client(
-                id: existingClient.id,
-                initials: existingClient.initials,
-                name: existingClient.name,
-                email: existingClient.email,
-                phone: existingClient.phone,
-                avatar: existingClient.avatar,
-                lastVisit: lastVisit, // Update to most recent visit
-                totalVisits: existingClient.totalVisits + 1,
-              );
-            }
-          }
-          
-          final clientsList = uniqueClients.values.toList();
-          Logger.info('Successfully extracted ${clientsList.length} unique clients');
-          return clientsList;
+          final List<dynamic> clientsData = responseBody['data'];
+          final clients = clientsData.map((clientJson) => Client.fromJson(clientJson)).toList();
+          Logger.info('Successfully fetched ${clients.length} clients for salon $salonId');
+          return clients;
         } else {
-          Logger.error('Invalid response format for transaction history');
+          Logger.warning('No clients found for salon $salonId or invalid response format');
           return [];
         }
-      } else if (response.statusCode == 404) {
-        Logger.warning('Transaction history endpoint not found (404). Backend endpoint not implemented yet.');
-        Logger.info('Returning mock data for clients');
-        return _getMockClients();
       } else {
-        Logger.error('Failed to fetch transaction history with status: ${response.statusCode}');
+        Logger.error('Failed to fetch clients with status: ${response.statusCode}');
         Logger.error('Response body: ${response.body}');
-        return _getMockClients();
+        throw Exception('Failed to fetch clients: ${response.statusCode}');
       }
     } catch (e) {
-      Logger.error('Error fetching clients: $e');
-      return _getMockClients();
+      Logger.error('Error fetching clients for salon $salonId: $e');
+      rethrow; // Re-throw to let the provider handle the error properly
     }
   }
 
-  // Helper method to get initials from name
-  String _getInitials(String name) {
-    final nameParts = name.trim().split(' ');
-    if (nameParts.isEmpty) return '?';
-    if (nameParts.length == 1) return nameParts[0][0].toUpperCase();
-    return '${nameParts[0][0]}${nameParts[1][0]}'.toUpperCase();
-  }
+  @override
+  Future<Client> createClient({
+    required String name,
+    required String email,
+    required String phone,
+    String? notes,
+  }) async {
+    try {
+      Logger.info('Creating client: $name');
+      
+      // Get the currently selected salon ID
+      final selectedSalonId = await _getSelectedSalonId();
+      if (selectedSalonId == null) {
+        throw Exception('No salon selected. Please select a salon first.');
+      }
+      
+      final token = await SecureStorageService.instance.getToken();
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
 
-  // Helper method to format last visit
-  String _formatLastVisit(DateTime visitDate) {
-    final now = DateTime.now();
-    final difference = now.difference(visitDate);
-    
-    if (difference.inDays == 0) {
-      return 'Today';
-    } else if (difference.inDays == 1) {
-      return 'Yesterday';
-    } else if (difference.inDays < 7) {
-      return '${difference.inDays} days ago';
-    } else if (difference.inDays < 30) {
-      final weeks = (difference.inDays / 7).floor();
-      return '${weeks} week${weeks == 1 ? '' : 's'} ago';
-    } else if (difference.inDays < 365) {
-      final months = (difference.inDays / 30).floor();
-      return '${months} month${months == 1 ? '' : 's'} ago';
-    } else {
-      final years = (difference.inDays / 365).floor();
-      return '${years} year${years == 1 ? '' : 's'} ago';
+      final response = await _apiService.post(
+        '${ApiConfig.baseUrl}${ApiConfig.createClient}',
+        body: {
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'notes': notes ?? '',
+          'salon_id': selectedSalonId,
+        },
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final responseBody = json.decode(response.body);
+        final client = Client.fromJson(responseBody['data']);
+        Logger.info('Successfully created client: ${client.name}');
+        return client;
+      } else {
+        Logger.error('Failed to create client with status: ${response.statusCode}');
+        Logger.error('Response body: ${response.body}');
+        throw Exception('Failed to create client');
+      }
+    } catch (e) {
+      Logger.error('Error creating client: $e');
+      rethrow;
     }
   }
 
-  // Mock data for when API is not available
-  List<Client> _getMockClients() {
-    return [
-      const Client(
-        id: '1',
-        initials: 'AS',
-        name: 'Alice Smith',
-        email: 'alice@example.com',
-        phone: '+1234567890',
-        avatar: null,
-        lastVisit: '2 weeks ago',
-        totalVisits: 3,
-      ),
-      const Client(
-        id: '2',
-        initials: 'BJ',
-        name: 'Bob Johnson',
-        email: 'bob@example.com',
-        phone: '+1234567891',
-        avatar: null,
-        lastVisit: '1 month ago',
-        totalVisits: 2,
-      ),
-      const Client(
-        id: '3',
-        initials: 'CD',
-        name: 'Carol Davis',
-        email: 'carol@example.com',
-        phone: '+1234567892',
-        avatar: null,
-        lastVisit: '3 days ago',
-        totalVisits: 5,
-      ),
-    ];
+  @override
+  Future<Client> updateClient({
+    required String clientId,
+    required String name,
+    required String email,
+    required String phone,
+    String? notes,
+  }) async {
+    try {
+      Logger.info('Updating client: $clientId');
+      
+      final token = await SecureStorageService.instance.getToken();
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+
+      final response = await _apiService.put(
+        '${ApiConfig.baseUrl}${ApiConfig.updateClient}/$clientId',
+        body: {
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'notes': notes ?? '',
+        },
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final responseBody = json.decode(response.body);
+        final client = Client.fromJson(responseBody['data']);
+        Logger.info('Successfully updated client: ${client.name}');
+        return client;
+      } else {
+        Logger.error('Failed to update client with status: ${response.statusCode}');
+        Logger.error('Response body: ${response.body}');
+        throw Exception('Failed to update client');
+      }
+    } catch (e) {
+      Logger.error('Error updating client: $e');
+      rethrow;
+    }
   }
-} 
+
+  @override
+  Future<void> deleteClient(String clientId) async {
+    try {
+      Logger.info('Deleting client: $clientId');
+      
+      final token = await SecureStorageService.instance.getToken();
+      if (token == null) {
+        throw Exception('No authentication token found');
+      }
+
+      final response = await _apiService.delete(
+        '${ApiConfig.baseUrl}${ApiConfig.deleteClient}/$clientId',
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 204) {
+        Logger.info('Successfully deleted client: $clientId');
+      } else {
+        Logger.error('Failed to delete client with status: ${response.statusCode}');
+        Logger.error('Response body: ${response.body}');
+        throw Exception('Failed to delete client');
+      }
+    } catch (e) {
+      Logger.error('Error deleting client: $e');
+      rethrow;
+    }
+  }
+}

@@ -28,6 +28,11 @@ class ApiService {
     Duration timeout = const Duration(seconds: 30),
   }) async {
     try {
+      // Validate URL
+      if (url.isEmpty) {
+        throw NetworkException('Invalid URL provided');
+      }
+
       // Check network connectivity first
       final networkStatus = await _networkService.getNetworkStatus();
       if (networkStatus == NetworkStatus.disconnected) {
@@ -69,6 +74,9 @@ class ApiService {
     } on SocketException catch (e) {
       Logger.error('Network error in GET request: $e');
       throw NetworkException('Connection failed: ${e.message}');
+    } on FormatException catch (e) {
+      Logger.error('Format error in GET request: $e');
+      throw NetworkException('Invalid response format received');
     } catch (e) {
       Logger.error('GET request failed: $e');
       if (e is AuthException) {
@@ -86,6 +94,11 @@ class ApiService {
     Duration timeout = const Duration(seconds: 30),
   }) async {
     try {
+      // Validate URL
+      if (url.isEmpty) {
+        throw NetworkException('Invalid URL provided');
+      }
+
       // Check network connectivity first
       final networkStatus = await _networkService.getNetworkStatus();
       if (networkStatus == NetworkStatus.disconnected) {
@@ -114,7 +127,12 @@ class ApiService {
         Logger.info('Form-encoded body: $formData');
       } else if (body != null) {
         // Default to JSON encoding
-        encodedBody = json.encode(body);
+        try {
+          encodedBody = json.encode(body);
+        } catch (e) {
+          Logger.error('JSON encoding failed: $e');
+          throw NetworkException('Invalid request body format');
+        }
       }
       
       final response = await http.post(
@@ -150,6 +168,9 @@ class ApiService {
     } on SocketException catch (e) {
       Logger.error('Network error in POST request: $e');
       throw NetworkException('Connection failed: ${e.message}');
+    } on FormatException catch (e) {
+      Logger.error('Format error in POST request: $e');
+      throw NetworkException('Invalid response format received');
     } catch (e) {
       Logger.error('POST request failed: $e');
       if (e is AuthException) {

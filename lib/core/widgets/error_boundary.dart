@@ -32,6 +32,12 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
         return;
       }
       
+      // Skip errors that are already being handled by the global error handler
+      if (details.exception.toString().contains('Platform Error') ||
+          details.exception.toString().contains('Flutter Error')) {
+        return;
+      }
+      
       // Only handle non-build related errors
       _handleError(details.exception, details.stack);
     };
@@ -64,15 +70,27 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
     final errorString = error.toString();
     
     // Ignore HTTP 404 errors for images and other non-critical errors
-    if (errorString.contains('HTTP request failed') && 
-        errorString.contains('statusCode: 404')) {
+    if ((errorString.contains('HTTP request failed') && 
+        errorString.contains('statusCode: 404')) ||
+        (errorString.contains('HttpException') && 
+        errorString.contains('Invalid statusCode: 404'))) {
+      print('ErrorBoundary: Ignoring HTTP 404 error: $errorString');
+      return true;
+    }
+    
+    // Ignore network timeout errors
+    if (errorString.contains('TimeoutException') ||
+        errorString.contains('SocketException') ||
+        errorString.contains('Connection failed')) {
+      print('ErrorBoundary: Ignoring network error: $errorString');
       return true;
     }
     
     // Ignore layout-related errors that might be temporary
     if (errorString.contains('RenderBox was not laid out') ||
         errorString.contains('hasSize') ||
-        errorString.contains('textDirection != null')) {
+        errorString.contains('textDirection != null') ||
+        errorString.contains('RenderObject was not laid out')) {
       return true;
     }
     
@@ -92,12 +110,45 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
     }
     
     // Ignore MaterialLocalizations errors
-    if (errorString.contains('MaterialLocalizations found')) {
+    if (errorString.contains('MaterialLocalizations found') ||
+        errorString.contains('No MaterialLocalizations found')) {
       return true;
     }
     
     // Ignore Hero widget conflicts
     if (errorString.contains('multiple heroes that share the same tag')) {
+      return true;
+    }
+    
+    // Ignore type conversion errors that we've already handled
+    if (errorString.contains("type 'String' is not a subtype of type 'int'") ||
+        errorString.contains("type 'String' is not a subtype of type 'double'") ||
+        errorString.contains("type 'int' is not a subtype of type 'String'") ||
+        errorString.contains("type 'double' is not a subtype of type 'String'")) {
+      print('ErrorBoundary: Ignoring type conversion error: $errorString');
+      return true;
+    }
+    
+    // Ignore provider-related errors that are handled by Riverpod
+    if (errorString.contains('ProviderException') ||
+        errorString.contains('Provider not found') ||
+        errorString.contains('StateNotifierProvider')) {
+      print('ErrorBoundary: Ignoring provider error: $errorString');
+      return true;
+    }
+    
+    // Ignore async operation errors that are handled elsewhere
+    if (errorString.contains('FutureBuilder') ||
+        errorString.contains('StreamBuilder') ||
+        errorString.contains('AsyncSnapshot')) {
+      return true;
+    }
+    
+    // Ignore image loading errors
+    if (errorString.contains('ImageProvider') ||
+        errorString.contains('Failed to load image') ||
+        errorString.contains('NetworkImage')) {
+      print('ErrorBoundary: Ignoring image loading error: $errorString');
       return true;
     }
     

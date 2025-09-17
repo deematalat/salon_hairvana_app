@@ -101,10 +101,6 @@ class _SalonSelectionScreenState extends ConsumerState<SalonSelectionScreen>
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.refresh, color: Colors.white, size: 24),
-                        onPressed: () => ref.read(salonOwnerProvider.notifier).loadOwnerSalons(),
-                      ),
                       const SizedBox(width: 8),
                     ],
                     flexibleSpace: FlexibleSpaceBar(
@@ -260,18 +256,6 @@ class _SalonSelectionScreenState extends ConsumerState<SalonSelectionScreen>
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  ElevatedButton.icon(
-                                    onPressed: () {
-                                      ref.read(salonOwnerProvider.notifier).clearError();
-                                      ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
-                                    },
-                                    icon: const Icon(Icons.refresh),
-                                    label: const Text('Retry'),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.red,
-                                      foregroundColor: Colors.white,
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),

@@ -7,7 +7,7 @@ class StaffMember {
   final String role;
   final String status;
   final double? hourlyRate;
-  final String commissionRate;
+  final double commissionRate;
   final List<String> specializations;
   final String? bio;
   final int experienceYears;
@@ -41,25 +41,52 @@ class StaffMember {
 
   factory StaffMember.fromJson(Map<String, dynamic> json) {
     return StaffMember(
-      id: json['id'] ?? '',
-      salonId: json['salon_id'] ?? '',
-      name: json['name'] ?? '',
-      email: json['email'] ?? '',
-      phone: json['phone'] ?? '',
-      role: json['role'] ?? '',
-      status: json['status'] ?? '',
+      id: json['id']?.toString() ?? '',
+      salonId: json['salon_id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? '',
+      role: json['role']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
       hourlyRate: json['hourly_rate'] != null ? double.tryParse(json['hourly_rate'].toString()) : null,
-      commissionRate: json['commission_rate']?.toString() ?? '0.0',
-      specializations: List<String>.from(json['specializations'] ?? []),
-      bio: json['bio'],
-      experienceYears: json['experience_years'] ?? 0,
-      hireDate: json['hire_date'] ?? '',
-      updatedAt: json['updatedAt'] ?? '',
-      createdAt: json['createdAt'] ?? '',
-      avatar: json['avatar'],
+      commissionRate: _parseDouble(json['commission_rate']),
+      specializations: _parseSpecializations(json['specializations']),
+      bio: json['bio']?.toString(),
+      experienceYears: _parseExperienceYears(json['experience_years']),
+      hireDate: json['hire_date']?.toString() ?? '',
+      updatedAt: json['updatedAt']?.toString() ?? '',
+      createdAt: json['createdAt']?.toString() ?? '',
+      avatar: json['avatar']?.toString(),
       schedule: Map<String, dynamic>.from(json['schedule'] ?? {}),
       salon: json['salon'] != null ? SalonInfo.fromJson(json['salon']) : null,
     );
+  }
+
+  static List<String> _parseSpecializations(dynamic specializations) {
+    if (specializations == null) return [];
+    if (specializations is List) {
+      return specializations.map((e) => e.toString()).toList();
+    }
+    return [];
+  }
+
+  static int _parseExperienceYears(dynamic experienceYears) {
+    if (experienceYears == null) return 0;
+    if (experienceYears is int) return experienceYears;
+    if (experienceYears is String) {
+      return int.tryParse(experienceYears) ?? 0;
+    }
+    return 0;
+  }
+
+  static double _parseDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) {
+      return double.tryParse(value) ?? 0.0;
+    }
+    return 0.0;
   }
 
   Map<String, dynamic> toJson() {
@@ -94,7 +121,7 @@ class StaffMember {
     String? role,
     String? status,
     double? hourlyRate,
-    String? commissionRate,
+    double? commissionRate,
     List<String>? specializations,
     String? bio,
     int? experienceYears,
@@ -144,10 +171,10 @@ class SalonInfo {
 
   factory SalonInfo.fromJson(Map<String, dynamic> json) {
     return SalonInfo(
-      id: json['id'] ?? '',
-      name: json['name'] ?? '',
-      phone: json['phone'] ?? '',
-      email: json['email'] ?? '',
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? '',
+      email: json['email']?.toString() ?? '',
     );
   }
 

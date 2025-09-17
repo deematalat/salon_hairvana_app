@@ -4,6 +4,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../domain/entities/client.dart';
 import '../providers/client_provider.dart';
 import '../../../../core/widgets/refresh_indicator_widget.dart';
+import '../../../../core/widgets/modern_card.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_shadows.dart';
+import '../../../../core/services/secure_storage_service.dart';
 
 class ClientsScreen extends ConsumerStatefulWidget {
   const ClientsScreen({Key? key}) : super(key: key);
@@ -12,14 +17,108 @@ class ClientsScreen extends ConsumerStatefulWidget {
   ConsumerState<ClientsScreen> createState() => _ClientsScreenState();
 }
 
-class _ClientsScreenState extends ConsumerState<ClientsScreen> {
+class _ClientsScreenState extends ConsumerState<ClientsScreen> with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
   List<Client> _filteredClients = [];
+  String? _lastKnownSalonId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Load clients when screen is initialized with better timing
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initializeScreen();
+    });
+  }
+
+  Future<void> _initializeScreen() async {
+    print('Initializing clients screen...');
+    
+    // Get the current salon ID
+    final currentSalonId = await SecureStorageService.instance.getLastSelectedSalonId();
+    _lastKnownSalonId = currentSalonId;
+    print('Current salon ID: $currentSalonId');
+    
+    // Load clients if needed
+    await _loadClientsIfNeeded();
+    
+    // Add a fallback timer in case the initial load fails
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        final clientsState = ref.read(clientsProvider);
+        if (clientsState.clients.isEmpty && !clientsState.isLoading && clientsState.error == null) {
+          print('Fallback: Attempting to load clients again after 2 seconds...');
+          _loadClientsIfNeeded();
+        }
+      }
+    });
+  }
+
+  Future<void> _loadClientsIfNeeded() async {
+    try {
+      final clientsState = ref.read(clientsProvider);
+      
+      // Load clients if we don't have any and we're not currently loading
+      if (clientsState.clients.isEmpty && !clientsState.isLoading) {
+        print('Loading clients - current state: clients=${clientsState.clients.length}, loading=${clientsState.isLoading}, error=${clientsState.error}');
+        
+        // Add a small delay to ensure salon selection is properly initialized
+        await Future.delayed(const Duration(milliseconds: 300));
+        
+        // Check salon selection before loading
+        final currentSalonId = await SecureStorageService.instance.getLastSelectedSalonId();
+        if (currentSalonId != null && currentSalonId.isNotEmpty) {
+          print('Salon ID found: $currentSalonId, loading clients...');
+          await ref.read(clientsProvider.notifier).loadClients();
+        } else {
+          print('No salon ID found, cannot load clients');
+        }
+      } else {
+        print('Skipping client load - clients=${clientsState.clients.length}, loading=${clientsState.isLoading}');
+      }
+    } catch (e) {
+      // Handle any initialization errors gracefully
+      print('Error in _loadClientsIfNeeded: $e');
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    
+    // When app becomes active again, ensure clients are loaded
+    if (state == AppLifecycleState.resumed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadClientsIfNeeded();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(ClientsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The salon change provider will handle salon change notifications automatically
+    // We just need to ensure we load clients if needed
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadClientsIfNeeded();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Also try to load clients when dependencies change (like when salon selection changes)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadClientsIfNeeded();
+    });
   }
 
   Future<void> _makePhoneCall(String phoneNumber) async {
@@ -56,6 +155,11 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
     final clients = clientsState.clients;
     final isLoading = clientsState.isLoading;
     final error = clientsState.error;
+
+    // Debug logging
+    print('ClientsScreen build - clients: ${clients.length}, loading: $isLoading, error: $error');
+
+    // Clients are loaded in initState to prevent infinite loops
     
     _filteredClients = clients.where((client) => 
       client.name.toLowerCase().contains(_searchController.text.toLowerCase()) ||
@@ -68,53 +172,65 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
         child: RefreshIndicator(
           onRefresh: () async {
             // Refresh clients data
-            await ref.read(clientsProvider.notifier).loadClients();
+            await ref.read(clientsProvider.notifier).refreshClients();
           },
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+            padding: AppSpacing.screenPadding,
             children: [
               // Header
-              Container(
-                margin: const EdgeInsets.only(top: 16, bottom: 16),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF667eea),
-                      Color(0xFF764ba2),
-                      Color(0xFFf093fb),
-                      Color(0xFFf5576c),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF667eea).withOpacity(0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+              GradientCard(
+                gradientColors: AppColors.primaryGradient,
+                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
                 child: Row(
                   children: [
-                    Icon(Icons.people, color: Colors.white, size: 36),
-                    const SizedBox(width: 16),
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      ),
+                      child: const Icon(
+                        Icons.people,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Clients', style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22)),
-                          const SizedBox(height: 2),
-                          Text('Manage your clients', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70, fontSize: 15)),
-                          const SizedBox(height: 4),
                           Text(
-                            '${_filteredClients.length} client${_filteredClients.length == 1 ? '' : 's'}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white.withOpacity(0.8),
-                              fontWeight: FontWeight.w500,
+                            'Clients',
+                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Manage your clients',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Colors.white.withOpacity(0.9),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
+                            ),
+                            child: Text(
+                              '${_filteredClients.length} client${_filteredClients.length == 1 ? '' : 's'}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
@@ -126,7 +242,22 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
 
               // Search Bar
               Container(
-                margin: const EdgeInsets.only(bottom: 16),
+                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
                 child: TextField(
                   controller: _searchController,
                   onChanged: (value) {
@@ -134,89 +265,112 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                   },
                   decoration: InputDecoration(
                     hintText: 'Search clients by name or email...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    hintStyle: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
+                      fontSize: 16,
                     ),
+                    prefixIcon: Container(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Icon(
+                        Icons.search,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 20,
+                      ),
+                    ),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(
+                              Icons.clear,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              size: 20,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {});
+                            },
+                          )
+                        : null,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.md,
+                    ),
+                  ),
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
 
               // Loading State
               if (isLoading)
-                Container(
-                  height: 200,
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            const Color(0xFF667eea),
-                          ),
+                ModernCard(
+                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          Theme.of(context).colorScheme.primary,
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Loading clients...',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                          ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        'Loading clients...',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
 
               // Error State
               if (error != null)
-                Container(
-                  margin: const EdgeInsets.symmetric(vertical: 16),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.red.withOpacity(0.3),
-                    ),
+                ModernCard(
+                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                  backgroundColor: AppColors.error.withOpacity(0.1),
+                  border: Border.all(
+                    color: AppColors.error.withOpacity(0.3),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.error_outline,
-                        color: Colors.red[400],
-                        size: 24,
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                        ),
+                        child: Icon(
+                          Icons.error_outline,
+                          color: AppColors.error,
+                          size: 20,
+                        ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: AppSpacing.lg),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'Error loading clients',
-                              style: TextStyle(
-                                fontSize: 16,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
-                                color: Colors.red[400],
+                                color: AppColors.error,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppSpacing.xs),
                             Text(
                               error,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          ref.read(clientsProvider.notifier).loadClients();
-                        },
-                        icon: const Icon(Icons.refresh),
-                        color: Colors.red[400],
                       ),
                     ],
                   ),
@@ -224,39 +378,44 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
 
               // Empty State
               if (!isLoading && error == null && _filteredClients.isEmpty)
-                Container(
-                  margin: const EdgeInsets.symmetric(vertical: 32),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(
+                ModernCard(
+                  margin: const EdgeInsets.symmetric(vertical: AppSpacing.xxxl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
                           Icons.people_outline,
-                          size: 64,
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                          size: 48,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          _searchController.text.isEmpty 
-                            ? 'No clients found'
-                            : 'No clients match your search',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                          ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        _searchController.text.isEmpty 
+                          ? 'No clients found'
+                          : 'No clients match your search',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _searchController.text.isEmpty
-                            ? 'Clients will appear here when they book appointments'
-                            : 'Try adjusting your search terms',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                          ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        _searchController.text.isEmpty
+                          ? 'Clients will appear here when they book appointments'
+                          : 'Try adjusting your search terms',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
 
@@ -271,128 +430,163 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
   }
 
   Widget _buildClientCard(Client client) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            // Avatar
-            CircleAvatar(
-              radius: 25,
-              backgroundColor: Theme.of(context).primaryColor,
+    return ModernCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      onTap: () => _makePhoneCall(client.phone),
+      child: Row(
+        children: [
+          // Avatar
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: AppShadows.getCardShadow(Theme.of(context).brightness == Brightness.dark),
+            ),
+            child: CircleAvatar(
+              radius: 28,
+              backgroundColor: Theme.of(context).colorScheme.primary,
               backgroundImage: client.avatar != null 
                 ? NetworkImage('https://hairvana.uplancerps.com/backend/uploads/avatars/${client.avatar}')
                 : null,
               child: client.avatar == null 
                 ? Text(
                     client.initials,
-                    style: const TextStyle(
-                      color: Colors.white, 
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary,
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     ),
                   )
                 : null,
             ),
-            const SizedBox(width: 16),
-            
-            // Client Info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    client.name,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          
+          // Client Info
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  client.name,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    client.email,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.email_outlined,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.phone,
-                        size: 14,
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        client.email,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.phone_outlined,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
                         client.phone,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.info.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
+                        border: Border.all(
+                          color: AppColors.info.withOpacity(0.3),
+                        ),
+                      ),
+                      child: Text(
+                        '${client.totalVisits} visit${client.totalVisits == 1 ? '' : 's'}',
                         style: TextStyle(
-                          fontSize: 13,
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                          fontSize: 12,
+                          color: AppColors.info,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.blue.withOpacity(0.3),
-                          ),
-                        ),
-                        child: Text(
-                          '${client.totalVisits} visit${client.totalVisits == 1 ? '' : 's'}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.blue[700],
-                            fontWeight: FontWeight.w600,
-                          ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusRound),
+                        border: Border.all(
+                          color: AppColors.success.withOpacity(0.3),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.green.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.green.withOpacity(0.3),
-                          ),
-                        ),
-                        child: Text(
-                          client.lastVisit,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.green[700],
-                            fontWeight: FontWeight.w600,
-                          ),
+                      child: Text(
+                        client.lastVisit,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.success,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          
+          // Call Button
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.success.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              border: Border.all(
+                color: AppColors.success.withOpacity(0.3),
               ),
             ),
-            
-            // Call Button
-            IconButton(
-              icon: const Icon(Icons.phone),
+            child: IconButton(
+              icon: Icon(
+                Icons.phone,
+                color: AppColors.success,
+              ),
               onPressed: () => _makePhoneCall(client.phone),
               tooltip: 'Call ${client.name}',
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.green.withOpacity(0.1),
-                foregroundColor: Colors.green[700],
-              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

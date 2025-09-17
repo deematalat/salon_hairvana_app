@@ -132,6 +132,7 @@ class SubscriptionPlansRepositoryImpl implements SubscriptionPlansRepository {
         final Map<String, dynamic> responseData = json.decode(response.body);
         
         if (responseData['success'] == true && responseData['data'] != null) {
+          // The API response has the correct structure already
           return SubscriptionUsageData.fromJson(responseData['data']);
         } else {
           throw Exception('Failed to get subscription usage: ${responseData['message'] ?? 'Unknown error'}');
@@ -291,20 +292,50 @@ class SubscriptionPlansRepositoryImpl implements SubscriptionPlansRepository {
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> responseData = json.decode(response.body);
-        
-        if (responseData['success'] == true && responseData['data'] != null) {
+        final bool success = responseData['success'] == true;
+        final String message = (responseData['message'] ?? '').toString().toLowerCase();
+
+        if (success && responseData['data'] is List) {
           final List<dynamic> historyData = responseData['data'];
-          return historyData
-              .map((json) => BillingHistory.fromJson(json))
-              .toList();
-        } else {
-          throw Exception('Failed to load billing history: ${responseData['message'] ?? 'Unknown error'}');
+          return historyData.map((json) => BillingHistory.fromJson(json)).toList();
         }
+
+        // Treat no-subscription / no-history responses as empty list
+        if (message.contains('no active subscription') ||
+            message.contains('no billing history') ||
+            message.contains('no transaction') ||
+            responseData['data'] == null) {
+          return <BillingHistory>[];
+        }
+
+        throw Exception('Failed to load billing history: ${responseData['message'] ?? 'Unknown error'}');
+      } else if (response.statusCode == 404) {
+        // Not found → no billing history yet
+        return <BillingHistory>[];
       } else {
         throw Exception('Failed to load billing history: HTTP ${response.statusCode}');
       }
     } catch (e) {
       throw Exception('Failed to load billing history: $e');
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> cancelSubscription() async {
+    try {
+      final response = await _apiService.post(
+        '${ApiConfig.baseUrl}${ApiConfig.subscriptions}/cancel',
+        body: {},
+      );
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> responseData = json.decode(response.body);
+        return responseData;
+      } else {
+        throw Exception('Failed to cancel subscription: HTTP ${response.statusCode}');
+      }
+    } catch (e) {
+      throw Exception('Failed to cancel subscription: $e');
     }
   }
 

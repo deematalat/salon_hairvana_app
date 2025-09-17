@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/hairstyle_provider.dart';
 import '../widgets/hairstyle_card.dart';
-import '../widgets/add_hairstyle_dialog.dart';
+import 'add_hairstyle_screen.dart';
 import '../../domain/entities/hairstyle.dart';
 import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
 
@@ -21,9 +22,16 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
   @override
   void initState() {
     super.initState();
-    // Load hairstyles when screen initializes
+    // Load hairstyles when screen is initialized (lazy loading)
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(hairstyleProvider.notifier).loadHairStyles();
+      final hairstyleState = ref.read(hairstyleProvider);
+      if (hairstyleState.hairstyles.isEmpty && !hairstyleState.isLoading) {
+        try {
+          ref.read(hairstyleProvider.notifier).loadHairStyles();
+        } catch (e) {
+          // Handle error silently
+        }
+      }
     });
   }
 
@@ -149,15 +157,18 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hairstyleState = ref.watch(hairstyleProvider);
-    final filteredHairstyles = ref.watch(filteredHairstylesProvider);
-    final selectedSalon = ref.watch(selectedSalonProvider);
-    final isLoading = hairstyleState.isLoading;
-    final isCreating = hairstyleState.isCreating;
-    final isUpdating = hairstyleState.isUpdating;
-    final isDeleting = hairstyleState.isDeleting;
-    final error = hairstyleState.error;
-    final hairstyles = filteredHairstyles; // Use filtered hairstyles instead of all
+    try {
+      final hairstyleState = ref.watch(hairstyleProvider);
+      final filteredHairstyles = ref.watch(filteredHairstylesProvider);
+      final selectedSalon = ref.watch(selectedSalonProvider);
+      final isLoading = hairstyleState.isLoading;
+      final isCreating = hairstyleState.isCreating;
+      final isUpdating = hairstyleState.isUpdating;
+      final isDeleting = hairstyleState.isDeleting;
+      final error = hairstyleState.error;
+      final hairstyles = filteredHairstyles ?? []; // Use filtered hairstyles with null safety
+
+      // Hairstyles are loaded in initState to prevent infinite loops
 
     // Debug logging for salon selection
     print('=== HAIRSTYLES SCREEN DEBUG ===');
@@ -314,7 +325,7 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
         ),
         child: FloatingActionButton.extended(
           heroTag: 'hairstyles_add_button',
-          onPressed: () => _showAddHairstyleDialog(context),
+          onPressed: () => _showAddHairstyleScreen(context),
           backgroundColor: Colors.transparent,
           elevation: 0,
           icon: const Icon(Icons.add, color: Colors.white, size: 24),
@@ -331,6 +342,49 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
       // Add bottom padding to prevent FAB overlap
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
+    } catch (e) {
+      // If there's an error in the build method, show error screen
+      print('Error in hairstyles screen build: $e');
+      return Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.background,
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 64,
+                  color: Colors.red[400],
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Error loading hairstyles',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red[400],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 40),
+                  child: Text(
+                    'Something went wrong while loading the hairstyles screen. Please try again.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   Widget _buildContent(bool isLoading, bool isCreating, bool isUpdating, bool isDeleting, String? error, List searchFilteredHairstyles, bool isTablet, bool isLandscape, bool isDarkMode, int crossAxisCount, double maxHeight) {
@@ -755,7 +809,7 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
                       ),
                     ] else ...[
                       ElevatedButton.icon(
-                        onPressed: () => _showAddHairstyleDialog(context),
+                        onPressed: () => _showAddHairstyleScreen(context),
                         icon: const Icon(Icons.add),
                         label: const Text('Add First Hairstyle'),
                         style: ElevatedButton.styleFrom(
@@ -782,20 +836,22 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
                 horizontal: isTablet ? 32 : 24,
                 vertical: 16,
               ),
-              child: GridView.builder(
-                gridDelegate: _getResponsiveGridDelegate(context),
-                itemCount: searchFilteredHairstyles.length,
-                // Add bottom padding to account for FAB and prevent overflow
-                padding: const EdgeInsets.only(bottom: 100),
-                itemBuilder: (context, index) {
-                  final hairstyle = searchFilteredHairstyles[index];
-                  return HairstyleCard(
-                    hairstyle: hairstyle,
-                    onTap: () => _showHairstyleDetails(context, hairstyle),
-                    onEdit: () => _showEditHairstyleDialog(context, hairstyle),
-                    onDelete: () => _showDeleteConfirmation(context, hairstyle),
-                  );
-                },
+              child: RepaintBoundary(
+                child: GridView.builder(
+                  gridDelegate: _getResponsiveGridDelegate(context),
+                  itemCount: searchFilteredHairstyles.length,
+                  // Add bottom padding to account for FAB and prevent overflow
+                  padding: const EdgeInsets.only(bottom: 100),
+                  itemBuilder: (context, index) {
+                    final hairstyle = searchFilteredHairstyles[index];
+                    return HairstyleCard(
+                      hairstyle: hairstyle,
+                      onTap: () => _showHairstyleDetails(context, hairstyle),
+                      onEdit: () => _showEditHairstyleScreen(context, hairstyle),
+                      onDelete: () => _showDeleteConfirmation(context, hairstyle),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -885,11 +941,22 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
     );
   }
 
-  void _showAddHairstyleDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => const AddHairstyleDialog(),
-    );
+  void _showAddHairstyleScreen(BuildContext context) {
+    try {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => const AddHairstyleScreen(),
+        ),
+      );
+    } catch (e) {
+      print('Error navigating to AddHairstyleScreen: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error opening hairstyle form: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _showHairstyleDetails(BuildContext context, Hairstyle hairstyle) {
@@ -909,7 +976,7 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   image: DecorationImage(
-                    image: NetworkImage(hairstyle.imageUrl!),
+                    image: CachedNetworkImageProvider(hairstyle.imageUrl!),
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -1003,10 +1070,11 @@ class _HairstylesScreenState extends ConsumerState<HairstylesScreen> {
     );
   }
 
-  void _showEditHairstyleDialog(BuildContext context, hairstyle) {
-    showDialog(
-      context: context,
-      builder: (context) => AddHairstyleDialog(hairstyle: hairstyle),
+  void _showEditHairstyleScreen(BuildContext context, hairstyle) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => AddHairstyleScreen(hairstyle: hairstyle),
+      ),
     );
   }
 

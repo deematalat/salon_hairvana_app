@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "663729782908",
+    "project_id": "up-lancer",
+    "storage_bucket": "up-lancer.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:663729782908:android:70b476ff84333491f889f9",
+        "android_client_info": {
+          "package_name": "com.example.salon_hairvana_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB30_Ws-RDO5cohyl0b52pVdRtT5UQIYxA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:663729782908:android:c99f67902cee18bcf889f9",
+        "android_client_info": {
+          "package_name": "com.example.untitled1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB30_Ws-RDO5cohyl0b52pVdRtT5UQIYxA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

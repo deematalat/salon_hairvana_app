@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../domain/entities/subscription_plan.dart';
+import '../../domain/entities/current_salon_subscription.dart';
+import 'subscription_usage_widget.dart';
 
 class SubscriptionPlanCard extends StatelessWidget {
   final SubscriptionPlan plan;
@@ -7,6 +9,7 @@ class SubscriptionPlanCard extends StatelessWidget {
   final bool isCurrentPlan;
   final bool isLoading;
   final VoidCallback? onTap;
+  final CurrentSalonSubscription? currentSubscription;
 
   const SubscriptionPlanCard({
     Key? key,
@@ -15,6 +18,7 @@ class SubscriptionPlanCard extends StatelessWidget {
     this.isCurrentPlan = false,
     this.isLoading = false,
     this.onTap,
+    this.currentSubscription,
   }) : super(key: key);
 
   @override
@@ -146,6 +150,15 @@ class SubscriptionPlanCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Current usage section (only for current plan)
+                if (isCurrentPlan && currentSubscription != null) ...[
+                  CompactSubscriptionUsageWidget(
+                    usage: currentSubscription!.usage,
+                    limits: currentSubscription!.plan.limits,
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                
                 // Limits section
                 _buildLimitsSection(context),
                 const SizedBox(height: 24),

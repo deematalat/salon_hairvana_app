@@ -85,4 +85,17 @@ class SalonAddress {
            zipCode.isEmpty && 
            country.isEmpty;
   }
+
+  static SalonAddress empty() {
+    return const SalonAddress(
+      id: '',
+      streetAddress: '',
+      city: '',
+      state: '',
+      zipCode: '',
+      country: '',
+      createdAt: '',
+      updatedAt: '',
+    );
+  }
 } 

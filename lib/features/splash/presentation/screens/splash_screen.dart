@@ -115,6 +115,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     await Future.delayed(const Duration(milliseconds: 200));
     await _loadingController.forward();
     
+    // Precache commonly used images to avoid jank later
+    try {
+      final logo = const AssetImage('assets/logo.png');
+      await precacheImage(logo, context);
+    } catch (_) {}
+    
     // Wait for total animation time then check auth
     await Future.delayed(const Duration(milliseconds: 1000));
     if (mounted) {
@@ -139,9 +145,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       
       if (!isOnboardingCompleted) {
         // Show onboarding for new users
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-        );
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+          );
+        }
         return;
       }
       
@@ -154,63 +162,93 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         
         if (lastSelectedSalonId != null) {
           // User has a previously selected salon, try to restore it
+          try {
+            await ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
+            
+            // Wait a moment for the salon data to load
+            await Future.delayed(const Duration(milliseconds: 500));
+            
+            if (!mounted) return;
+            
+            final salonOwnerState = ref.read(salonOwnerProvider);
+            
+            // Try to find and select the last selected salon
+            if (salonOwnerState.salonOwner?.salons.isNotEmpty == true) {
+              final lastSalon = salonOwnerState.salonOwner!.salons.firstWhere(
+                (salon) => salon.id == lastSelectedSalonId,
+                orElse: () => salonOwnerState.salonOwner!.salons.first,
+              );
+              
+              // Select the salon and go directly to main app
+              await ref.read(salonOwnerProvider.notifier).selectSalon(lastSalon);
+              
+              if (mounted) {
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const MainNavScreen()),
+                );
+              }
+              return;
+            }
+          } catch (e) {
+            print('Error loading salon data: $e');
+            // Continue to fallback logic
+          }
+        }
+        
+        // If no last selected salon or it doesn't exist, load salons and check
+        try {
           await ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
           
           // Wait a moment for the salon data to load
           await Future.delayed(const Duration(milliseconds: 500));
           
+          if (!mounted) return;
+          
           final salonOwnerState = ref.read(salonOwnerProvider);
           
-          // Try to find and select the last selected salon
           if (salonOwnerState.salonOwner?.salons.isNotEmpty == true) {
-            final lastSalon = salonOwnerState.salonOwner!.salons.firstWhere(
-              (salon) => salon.id == lastSelectedSalonId,
-              orElse: () => salonOwnerState.salonOwner!.salons.first,
-            );
+            // User has salons, select the first one and go to main app
+            final firstSalon = salonOwnerState.salonOwner!.salons.first;
+            await ref.read(salonOwnerProvider.notifier).selectSalon(firstSalon);
             
-            // Select the salon and go directly to main app
-            await ref.read(salonOwnerProvider.notifier).selectSalon(lastSalon);
-            
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const MainNavScreen()),
-            );
-            return;
+            if (mounted) {
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(builder: (_) => const MainNavScreen()),
+              );
+            }
+          } else {
+            // User has no salons, show salon selection screen to create first salon
+            if (mounted) {
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(builder: (_) => const SalonSelectionScreen()),
+              );
+            }
           }
-        }
-        
-        // If no last selected salon or it doesn't exist, load salons and check
-        await ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
-        
-        // Wait a moment for the salon data to load
-        await Future.delayed(const Duration(milliseconds: 500));
-        
-        final salonOwnerState = ref.read(salonOwnerProvider);
-        
-        if (salonOwnerState.salonOwner?.salons.isNotEmpty == true) {
-          // User has salons, select the first one and go to main app
-          final firstSalon = salonOwnerState.salonOwner!.salons.first;
-          await ref.read(salonOwnerProvider.notifier).selectSalon(firstSalon);
-          
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const MainNavScreen()),
-          );
-        } else {
-          // User has no salons, show salon selection screen to create first salon
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const SalonSelectionScreen()),
-          );
+        } catch (e) {
+          print('Error loading salon data: $e');
+          // Fallback to salon selection screen
+          if (mounted) {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const SalonSelectionScreen()),
+            );
+          }
         }
       } else {
         // User is not authenticated, navigate to sign in
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const SignInScreen()),
+          );
+        }
+      }
+    } catch (e) {
+      print('Error in splash screen navigation: $e');
+      // If there's any error, navigate to sign in screen
+      if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const SignInScreen()),
         );
       }
-    } catch (e) {
-      // If there's any error, navigate to sign in screen
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const SignInScreen()),
-      );
     }
   }
 

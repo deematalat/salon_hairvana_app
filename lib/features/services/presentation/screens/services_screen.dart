@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/service_provider.dart';
 import '../widgets/service_card.dart';
-import '../widgets/add_service_dialog.dart';
+import 'add_service_screen.dart';
 import 'service_detail_screen.dart';
 import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
 
@@ -45,7 +45,11 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _animationController.forward();
-      ref.read(serviceProvider.notifier).loadServices();
+      // Load services when screen is initialized (lazy loading)
+      final serviceState = ref.read(serviceProvider);
+      if (serviceState.services.isEmpty && !serviceState.isLoading) {
+        ref.read(serviceProvider.notifier).loadServices();
+      }
     });
   }
 
@@ -64,6 +68,8 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen>
     final selectedSalon = ref.watch(selectedSalonProvider);
     final isTablet = MediaQuery.of(context).size.width > 600;
     final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+
+    // Services are loaded in initState to prevent infinite loops
 
 
 
@@ -449,18 +455,6 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen>
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                ElevatedButton.icon(
-                                  onPressed: () {
-                                    ref.read(serviceProvider.notifier).clearError();
-                                    ref.read(serviceProvider.notifier).loadServices();
-                                  },
-                                  icon: const Icon(Icons.refresh),
-                                  label: const Text('Retry'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.red,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                ),
                               ],
                             ),
                           ),
@@ -501,7 +495,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen>
                                   ),
                                   const SizedBox(height: 24),
                                   ElevatedButton.icon(
-                                    onPressed: () => _showAddServiceDialog(context),
+                                    onPressed: () => _showAddServiceScreen(context),
                                     icon: const Icon(Icons.add),
                                     label: const Text('Add Service'),
                                     style: ElevatedButton.styleFrom(
@@ -537,7 +531,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen>
                                   context,
                                   filteredServices[index],
                                 ),
-                                onEdit: () => _showEditServiceDialog(
+                                onEdit: () => _showEditServiceScreen(
                                   context,
                                   filteredServices[index],
                                 ),
@@ -563,7 +557,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen>
         children: [
           FloatingActionButton.extended(
             heroTag: 'services_add_button',
-              onPressed: () => _showAddServiceDialog(context),
+              onPressed: () => _showAddServiceScreen(context),
               backgroundColor: const Color(0xFFB16CEA),
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
@@ -574,17 +568,19 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen>
       );
   }
 
-  void _showAddServiceDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => const AddServiceDialog(),
+  void _showAddServiceScreen(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const AddServiceScreen(),
+      ),
     );
   }
 
-  void _showEditServiceDialog(BuildContext context, service) {
-    showDialog(
-      context: context,
-      builder: (context) => AddServiceDialog(service: service),
+  void _showEditServiceScreen(BuildContext context, service) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => AddServiceScreen(service: service),
+      ),
     );
   }
 

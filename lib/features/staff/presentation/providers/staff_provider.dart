@@ -10,6 +10,8 @@ import '../../domain/usecases/get_staff_statistics.dart';
 import '../../data/repositories/staff_repository_impl.dart';
 import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
+import '../../../../core/services/subscription_limit_service.dart';
 
 // Repository provider
 final staffRepositoryProvider = Provider<StaffRepository>((ref) {
@@ -53,6 +55,7 @@ class StaffState {
   final String? error;
   final String? successMessage;
   final String? currentSalonId;
+  final SubscriptionLimitException? subscriptionLimitError;
 
   StaffState({
     this.staffMembers = const [],
@@ -64,6 +67,7 @@ class StaffState {
     this.error,
     this.successMessage,
     this.currentSalonId,
+    this.subscriptionLimitError,
   });
 
   StaffState copyWith({
@@ -76,6 +80,7 @@ class StaffState {
     String? error,
     String? successMessage,
     String? currentSalonId,
+    SubscriptionLimitException? subscriptionLimitError,
   }) {
     return StaffState(
       staffMembers: staffMembers ?? this.staffMembers,
@@ -87,6 +92,7 @@ class StaffState {
       error: error,
       successMessage: successMessage,
       currentSalonId: currentSalonId ?? this.currentSalonId,
+      subscriptionLimitError: subscriptionLimitError,
     );
   }
 }
@@ -98,6 +104,7 @@ class StaffNotifier extends StateNotifier<StaffState> {
   final UpdateStaffMember _updateStaffMember;
   final DeleteStaffMember _deleteStaffMember;
   final GetStaffStatistics _getStaffStatistics;
+  final SubscriptionLimitService _subscriptionLimitService;
 
   StaffNotifier(
     this._getStaffMembers,
@@ -105,6 +112,7 @@ class StaffNotifier extends StateNotifier<StaffState> {
     this._updateStaffMember,
     this._deleteStaffMember,
     this._getStaffStatistics,
+    this._subscriptionLimitService,
   ) : super(StaffState());
 
   Future<void> loadStaffData({String? salonId}) async {
@@ -177,6 +185,13 @@ class StaffNotifier extends StateNotifier<StaffState> {
   }) async {
     state = state.copyWith(isCreating: true, error: null);
     try {
+      Logger.info('Starting staff member creation in provider');
+      
+      // Check subscription limits before creating staff member
+      Logger.info('Checking subscription limits before creating staff member...');
+      await _subscriptionLimitService.checkStaffLimit();
+      Logger.info('Subscription limit check passed, proceeding with staff creation...');
+      
       final newStaffMember = await _createStaffMember(
         salonId: salonId,
         name: name,
@@ -188,6 +203,12 @@ class StaffNotifier extends StateNotifier<StaffState> {
         commissionRate: commissionRate,
         hourlyRate: hourlyRate,
         avatar: avatar,
+      ).timeout(
+        const Duration(seconds: 45), // Add timeout to prevent hanging
+        onTimeout: () {
+          Logger.error('Staff creation timed out after 45 seconds');
+          throw Exception('Request timed out. Please check your connection and try again.');
+        },
       );
 
       final updatedStaffMembers = [...state.staffMembers, newStaffMember];
@@ -198,10 +219,25 @@ class StaffNotifier extends StateNotifier<StaffState> {
       );
     } catch (e) {
       Logger.info('Setting error in createStaffMember: ${e.toString()}');
-      state = state.copyWith(
-        isCreating: false,
-        error: e.toString(),
-      );
+      Logger.info('Error type: ${e.runtimeType}');
+      
+      // Handle subscription limit errors specially
+      if (e is SubscriptionLimitException) {
+        Logger.info('Subscription limit exception caught in provider');
+        state = state.copyWith(
+          isCreating: false,
+          error: e.message,
+          subscriptionLimitError: e,
+        );
+        // Rethrow the exception so the screen can handle it
+        rethrow;
+      } else {
+        Logger.info('Non-subscription limit error: ${e.toString()}');
+        state = state.copyWith(
+          isCreating: false,
+          error: e.toString(),
+        );
+      }
     }
   }
 
@@ -278,6 +314,10 @@ class StaffNotifier extends StateNotifier<StaffState> {
     state = state.copyWith(successMessage: null);
   }
 
+  void clearSubscriptionLimitError() {
+    state = state.copyWith(subscriptionLimitError: null);
+  }
+
   void clearData() {
     state = state.copyWith(
       staffMembers: [],
@@ -295,13 +335,15 @@ final staffNotifierProvider = StateNotifierProvider<StaffNotifier, StaffState>((
   final updateStaffMember = ref.watch(updateStaffMemberProvider);
   final deleteStaffMember = ref.watch(deleteStaffMemberProvider);
   final getStaffStatistics = ref.watch(getStaffStatisticsProvider);
-
+  final subscriptionLimitService = ref.watch(subscriptionLimitServiceProvider);
+  
   final notifier = StaffNotifier(
     getStaffMembers,
     createStaffMember,
     updateStaffMember,
     deleteStaffMember,
     getStaffStatistics,
+    subscriptionLimitService,
   );
   
   // Listen to salon changes and automatically refresh data

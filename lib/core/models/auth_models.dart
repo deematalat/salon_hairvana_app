@@ -111,7 +111,7 @@ class RegisterResponse {
       success: json['success'] ?? false,
       message: json['message'] ?? '',
       user: json['user'] != null ? User.fromJson(json['user']) : null,
-      token: json['token'],
+      token: json['accessToken'] ?? json['token'],
     );
   }
 }

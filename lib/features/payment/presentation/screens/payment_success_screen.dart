@@ -4,8 +4,10 @@ import '../../../../core/widgets/gradient_button.dart';
 import '../../../subscriptions/domain/entities/subscription_plan.dart' as sub;
 import '../../../mainnav/mainnav_screen.dart';
 import '../../../subscriptions/presentation/screens/manage_subscription_screen.dart';
+import '../../../subscriptions/presentation/providers/subscription_plans_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class PaymentSuccessScreen extends StatefulWidget {
+class PaymentSuccessScreen extends ConsumerStatefulWidget {
   final sub.SubscriptionPlan plan;
   final String billingCycle;
   final double amount;
@@ -20,10 +22,10 @@ class PaymentSuccessScreen extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<PaymentSuccessScreen> createState() => _PaymentSuccessScreenState();
+  ConsumerState<PaymentSuccessScreen> createState() => _PaymentSuccessScreenState();
 }
 
-class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
+class _PaymentSuccessScreenState extends ConsumerState<PaymentSuccessScreen>
     with SingleTickerProviderStateMixin {
   late ConfettiController _confettiController;
   late AnimationController _animationController;
@@ -69,6 +71,9 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
   }
 
   void _navigateToHome() {
+    // Refresh subscription-related providers
+    ref.read(subscriptionPlansNotifierProvider.notifier).loadSubscriptionPlans();
+    ref.invalidate(ownerCurrentSubscriptionProvider);
     // Navigate to home screen and clear the navigation stack
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MainNavScreen()),
@@ -77,6 +82,9 @@ class _PaymentSuccessScreenState extends State<PaymentSuccessScreen>
   }
 
   void _navigateToManageSubscription() {
+    // Refresh subscription-related providers
+    ref.read(subscriptionPlansNotifierProvider.notifier).loadSubscriptionPlans();
+    ref.invalidate(ownerCurrentSubscriptionProvider);
     // Navigate to manage subscription screen and clear payment stack
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MainNavScreen()),

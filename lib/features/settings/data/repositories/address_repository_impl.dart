@@ -35,6 +35,10 @@ class AddressRepositoryImpl implements AddressRepository {
         final address = SalonAddress.fromJson(data);
         Logger.info('✅ Successfully fetched salon address: ${address.fullAddress}');
         return address;
+      } else if (response.statusCode == 404) {
+        // Treat missing address as empty state, not an error
+        Logger.info('ℹ️ No address found for this salon (404). Returning empty address.');
+        return SalonAddress.empty();
       } else {
         Logger.error('❌ Failed to fetch salon address with status: ${response.statusCode}');
         Logger.error('❌ Response body: ${response.body}');

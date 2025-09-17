@@ -16,12 +16,20 @@ class EarningsScreen extends ConsumerStatefulWidget {
 
 class _EarningsScreenState extends ConsumerState<EarningsScreen> {
   final ScrollController _scrollController = ScrollController();
+  bool _isLoadingMore = false;
+  int _lastLoadMoreMillis = 0;
 
   @override
   void initState() {
     super.initState();
+    // Load earnings when screen is initialized (lazy loading)
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(earningsNotifierProvider.notifier).loadEarnings();
+      final earningsState = ref.read(earningsNotifierProvider);
+      if (earningsState.monthlyRevenue == null && 
+          earningsState.transactionHistory?.transactions.isEmpty == true && 
+          !earningsState.isLoading) {
+        ref.read(earningsNotifierProvider.notifier).loadEarnings();
+      }
     });
     
     // Add scroll listener for pagination
@@ -35,10 +43,26 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
   }
 
   void _onScroll() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
-      // Load more when user is 200 pixels from the bottom
-      ref.read(earningsNotifierProvider.notifier).loadMoreTransactions();
+    if (_scrollController.position.pixels <
+        _scrollController.position.maxScrollExtent - 200) {
+      return;
     }
+
+    // Throttle load-more to once every 600ms
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastLoadMoreMillis < 600 || _isLoadingMore) return;
+
+    final earningsState = ref.read(earningsNotifierProvider);
+    if (earningsState.isLoading || !earningsState.hasMorePages) return;
+
+    _isLoadingMore = true;
+    _lastLoadMoreMillis = now;
+    ref
+        .read(earningsNotifierProvider.notifier)
+        .loadMoreTransactions()
+        .whenComplete(() {
+      _isLoadingMore = false;
+    });
   }
 
   @override
@@ -55,6 +79,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
     final selectedEndDate = earningsState.selectedEndDate;
 
     final isTablet = MediaQuery.of(context).size.width > 600;
+
+    // Earnings are loaded in initState to prevent infinite loops
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -205,13 +231,6 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                             ),
                           ],
                         ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          ref.read(earningsNotifierProvider.notifier).loadEarnings();
-                        },
-                        icon: const Icon(Icons.refresh),
-                        color: Colors.red[400],
                       ),
                     ],
                   ),
@@ -904,13 +923,6 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      'ID: ${transaction.transactionId.substring(0, 8)}...',
-                      style: TextStyle(
-                        fontSize: isTablet ? 13 : 11,
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                      ),
-                    ),
                     Text(
                       'Status: ${transaction.appointment.status}',
                       style: TextStyle(

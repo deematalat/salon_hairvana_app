@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/models/shared_models.dart';
 import '../widgets/edit_service_dialog.dart';
@@ -207,10 +208,10 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen>
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(20),
-                                child: Image.network(
-                                  service.imageUrl!,
+                                child: CachedNetworkImage(
+                                  imageUrl: service.imageUrl!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
+                                  errorWidget: (context, error, stackTrace) {
                                     return Container(
                                       decoration: BoxDecoration(
                                         gradient: const LinearGradient(

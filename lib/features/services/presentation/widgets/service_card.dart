@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../core/models/shared_models.dart';
 
 class ServiceCard extends StatefulWidget {
@@ -118,39 +119,36 @@ class _ServiceCardState extends State<ServiceCard>
                           borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(16),
                           ),
-                          child: Image.network(
-                            widget.service.imageUrl!,
+                          child: CachedNetworkImage(
+                            imageUrl: widget.service.imageUrl!,
                             fit: BoxFit.cover,
                             width: double.infinity,
-                            errorBuilder: (context, error, stackTrace) {
+                            errorWidget: (context, error, stackTrace) {
                               print('Service image error: $error');
                               return _buildImagePlaceholder();
                             },
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Container(
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(16),
-                                  ),
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      const Color(0xFFB16CEA).withOpacity(0.1),
-                                      const Color(0xFFFF6FB5).withOpacity(0.1),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
+                            placeholder: (context, url) => Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(16),
                                 ),
-                                child: const Center(
-                                  child: CircularProgressIndicator(
-                                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFB16CEA)),
-                                    strokeWidth: 2,
-                                  ),
+                                gradient: LinearGradient(
+                                  colors: [
+                                    const Color(0xFFB16CEA).withOpacity(0.1),
+                                    const Color(0xFFFF6FB5).withOpacity(0.1),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
                                 ),
-                              );
-                            },
+                              ),
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFB16CEA)),
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            ),
                           ),
                         )
                       : _buildImagePlaceholder();

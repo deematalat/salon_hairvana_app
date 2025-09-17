@@ -7,6 +7,7 @@ import '../../../../core/services/api_interceptor.dart';
 import '../../../../core/services/secure_storage_service.dart';
 import '../../../../core/config/api_config.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../core/exceptions/subscription_limit_exception.dart';
 import '../models/hairstyle_response.dart';
 
 class HairstyleRepositoryImpl implements HairstyleRepository {
@@ -152,12 +153,13 @@ class HairstyleRepositoryImpl implements HairstyleRepository {
       fields['salon_id'] = selectedSalonId;
       Logger.info('Using selected salon ID: $selectedSalonId');
       
-      // Add tags as array fields
+      // Add tags as array fields - FIXED: Use indexed keys
       if (hairstyleData['tags'] != null && hairstyleData['tags'] is List) {
         final tags = hairstyleData['tags'] as List;
         for (int i = 0; i < tags.length; i++) {
-          fields['tags[]'] = tags[i].toString();
+          fields['tags[$i]'] = tags[i].toString();
         }
+        Logger.info('Tags fields: ${fields.entries.where((e) => e.key.startsWith('tags')).toList()}');
       }
       
       // Prepare files
@@ -193,6 +195,35 @@ class HairstyleRepositoryImpl implements HairstyleRepository {
           Logger.error('Failed to create hairstyle');
           throw Exception('Failed to create hairstyle');
         }
+      } else if (response.statusCode == 403) {
+        // Handle subscription limit exceeded
+        final responseBody = json.decode(response.body);
+        Logger.error('Hairstyle limit error response: ${response.body}');
+        
+        // Parse the new API response format
+        final errorData = responseBody['error'] ?? responseBody;
+        final code = errorData['code'] ?? 'USAGE_LIMIT_REACHED';
+        final resourceType = errorData['resourceType'] ?? 'hairstyles';
+        final currentUsage = errorData['currentUsage'] ?? 0;
+        final limit = errorData['limit'] ?? 0;
+        final upgradeRequired = errorData['upgradeRequired'] ?? true;
+        
+        // Create a user-friendly error message
+        String errorMessage;
+        if (code == 'USAGE_LIMIT_REACHED' && resourceType == 'hairstyles') {
+          errorMessage = 'You have reached the maximum number of hairstyles ($currentUsage/$limit) for your current plan. Please upgrade your subscription to add more hairstyles.';
+        } else {
+          errorMessage = responseBody['message'] ?? 'Subscription limit exceeded';
+        }
+        
+        Logger.error('Subscription limit exceeded: $errorMessage');
+        throw SubscriptionLimitException(
+          message: errorMessage,
+          limitType: resourceType,
+          currentUsage: currentUsage,
+          limit: limit,
+          planName: 'current plan',
+        );
       } else {
         Logger.error('Create hairstyle failed with status: ${response.statusCode}');
         Logger.error('Response body: ${response.body}');
@@ -240,25 +271,26 @@ class HairstyleRepositoryImpl implements HairstyleRepository {
       fields['salon_id'] = selectedSalonId;
       Logger.info('Using selected salon ID for update: $selectedSalonId');
       
-      // Add tags as array fields - handle both string and array formats
+      // Add tags as array fields - FIXED: Use indexed keys
       if (hairstyleData['tags'] != null) {
         if (hairstyleData['tags'] is List) {
           final tags = hairstyleData['tags'] as List;
           for (int i = 0; i < tags.length; i++) {
-            fields['tags[]'] = tags[i].toString();
+            fields['tags[$i]'] = tags[i].toString();
           }
         } else if (hairstyleData['tags'] is String) {
           // Handle case where tags might be passed as JSON string
           try {
             final tags = List<String>.from(json.decode(hairstyleData['tags']));
             for (int i = 0; i < tags.length; i++) {
-              fields['tags[]'] = tags[i];
+              fields['tags[$i]'] = tags[i];
             }
           } catch (e) {
             // If it's not JSON, treat as single tag
-            fields['tags[]'] = hairstyleData['tags'];
+            fields['tags[0]'] = hairstyleData['tags'];
           }
         }
+        Logger.info('Update tags fields: ${fields.entries.where((e) => e.key.startsWith('tags')).toList()}');
       }
       
       // Prepare files

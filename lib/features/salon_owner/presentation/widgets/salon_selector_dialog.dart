@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/salon_owner_provider.dart';
 import '../../../../core/models/shared_models.dart';
@@ -143,7 +144,7 @@ class SalonSelectorDialog extends ConsumerWidget {
         leading: CircleAvatar(
           radius: 25,
           backgroundColor: const Color(0xFFB16CEA),
-          backgroundImage: salon.avatar != null ? NetworkImage(salon.avatar!) : null,
+          backgroundImage: salon.avatar != null ? CachedNetworkImageProvider(salon.avatar!) : null,
           onBackgroundImageError: salon.avatar != null ? (exception, stackTrace) {
             // Silently handle image loading errors to prevent ErrorBoundary from catching them
             // Avatar loading failed

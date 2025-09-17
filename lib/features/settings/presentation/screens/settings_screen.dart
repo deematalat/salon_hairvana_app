@@ -9,16 +9,16 @@ import '../../../subscriptions/presentation/screens/subscriptions_screen.dart';
 import '../../../subscriptions/presentation/screens/billing_history_screen.dart';
 import '../../../subscriptions/presentation/screens/subscription_usage_screen.dart';
 import '../../../subscriptions/presentation/screens/manage_subscription_screen.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
-import '../../../auth/presentation/screens/sign_in_screen.dart';
 import '../../../salon_owner/presentation/screens/create_salon_screen.dart';
 import '../../../salon_owner/presentation/screens/salon_selection_screen.dart';
 import '../../../salon_owner/presentation/widgets/salon_selector_dialog.dart';
 import '../../../salon_owner/presentation/providers/salon_owner_provider.dart';
-import '../../../../core/models/shared_models.dart';
 import '../../../mainnav/mainnav_screen.dart';
 import '../../../../core/services/auth_handler.dart';
 import '../widgets/address_management_card.dart';
+import '../../../support/presentation/screens/support_statistics_screen.dart';
+import '../../../support/presentation/screens/support_tickets_screen.dart';
+import '../../../support/presentation/screens/support_message_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({Key? key}) : super(key: key);
@@ -31,10 +31,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    // Load salon owner data when screen opens
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
-    });
+    // Salon owner data is already loaded by other screens, no need to load again
   }
 
   @override
@@ -70,7 +67,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onRefresh: () async {
             // Refresh settings and salon owner data
             await ref.read(settingsNotifierProvider.notifier).loadSettings();
-            await ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
+            await ref.read(salonOwnerProvider.notifier).loadOwnerSalons(forceRefresh: true);
           },
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
@@ -156,6 +153,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const AddressManagementCard(),
             _BankCryptoCard(),
             _AppSettingsCard(appSettings: settingsState.appSettings),
+            _SupportCard(),
             _ManageSalonCard(),
             _SubscriptionPlansCard(),
             _SubscriptionManagementCard(),
@@ -166,6 +164,116 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ));
   }
 }
+class _SupportCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).colorScheme.primary.withOpacity(0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.support_agent,
+                color: Theme.of(context).colorScheme.primary,
+                size: 24,
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Support',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Need help? Contact our technical support team.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
+            ),
+          ),
+          const SizedBox(height: 18),
+          
+          // Support Statistics Button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SupportStatisticsScreen()),
+                );
+              },
+              icon: const Icon(Icons.analytics),
+              label: const Text('Support Statistics'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF7953D2),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          
+          // Support Tickets Button
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SupportTicketsScreen()),
+                );
+              },
+              icon: const Icon(Icons.support_agent),
+              label: const Text('Support Tickets'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2196F3),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          
+          // Support Message Button
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SupportMessageScreen()),
+                );
+              },
+              icon: const Icon(Icons.message),
+              label: const Text('Support Message'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4CAF50),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 
 class _SalonInfoCard extends ConsumerStatefulWidget {
   final SalonInfo salonInfo;
@@ -589,8 +697,7 @@ class _ManageSalonCard extends ConsumerWidget {
                     barrierDismissible: true,
                     builder: (context) => SalonSelectorDialog(
                       onSalonSelected: () {
-                        // Refresh the UI after salon selection
-                        ref.read(salonOwnerProvider.notifier).loadOwnerSalons();
+                        // Salon selection already triggers data refresh, no need to reload
                         // Navigate to main navigation screen
                         Navigator.of(context).pushAndRemoveUntil(
                           MaterialPageRoute(builder: (_) => const MainNavScreen()),

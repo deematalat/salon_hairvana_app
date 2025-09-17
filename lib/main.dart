@@ -1,11 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'core/widgets/error_boundary.dart';
 import 'core/services/theme_service.dart';
 import 'core/services/auth_handler.dart';
 import 'core/services/stripe_service.dart';
+import 'core/services/firebase_messaging_service.dart';
+import 'core/utils/crash_prevention.dart';
+import 'core/theme/app_theme.dart';
 import 'features/splash/presentation/screens/splash_screen.dart';
-import 'features/auth/presentation/screens/login_screen.dart';
+import 'firebase_options.dart';
+
 
 // Global providers
 final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, AppThemeMode>((ref) {
@@ -31,8 +38,41 @@ class ThemeModeNotifier extends StateNotifier<AppThemeMode> {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Initialize Stripe
-  await StripeService.init();
+  // Initialize Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  
+  // Initialize Firebase Messaging
+  await CrashPrevention.safeExecute(
+    () => FirebaseMessagingService().initialize(),
+    context: 'Firebase Messaging initialization',
+    logErrors: true,
+  );
+  
+  // Set up global error handling
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    // Log to crash reporting service in production
+    print('Flutter Error: ${details.exception}');
+  };
+  
+  // Handle platform errors
+  PlatformDispatcher.instance.onError = (error, stack) {
+    print('Platform Error: $error');
+    return true;
+  };
+  
+  // Adjust image cache for smoother scrolling with many thumbnails
+  PaintingBinding.instance.imageCache.maximumSize = 200;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 80 << 20; // ~80 MB
+  
+  // Initialize Stripe with error handling
+  await CrashPrevention.safeExecute(
+    () => StripeService.init(),
+    context: 'Stripe initialization',
+    logErrors: true,
+  );
   
   runApp(
     const ProviderScope(
@@ -57,96 +97,8 @@ class HairvanaApp extends ConsumerWidget {
         navigatorKey: AuthHandler.navigatorKey,
         title: 'Hairvana Salon Manager',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          primarySwatch: Colors.purple,
-          fontFamily: 'Montserrat',
-          brightness: Brightness.light,
-          scaffoldBackgroundColor: Colors.grey[50],
-          cardColor: Colors.white,
-          textTheme: const TextTheme(
-            bodyLarge: TextStyle(color: Colors.black87),
-            bodyMedium: TextStyle(color: Colors.black87),
-            bodySmall: TextStyle(color: Colors.black54),
-          ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.white,
-            foregroundColor: Colors.black87,
-            elevation: 0,
-          ),
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: Colors.white,
-            border: const OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(8)),
-              borderSide: BorderSide(color: Colors.grey),
-            ),
-            hintStyle: const TextStyle(color: Colors.black54),
-            labelStyle: const TextStyle(color: Colors.black87),
-          ),
-          elevatedButtonTheme: ElevatedButtonThemeData(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.purple,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-          outlinedButtonTheme: OutlinedButtonThemeData(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.purple,
-              side: const BorderSide(color: Colors.purple),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-          switchTheme: SwitchThemeData(
-            thumbColor: MaterialStateProperty.all(Colors.purple),
-            trackColor: MaterialStateProperty.all(Colors.purple.withOpacity(0.3)),
-          ),
-        ),
-        darkTheme: ThemeData(
-          brightness: Brightness.dark,
-          primarySwatch: Colors.purple,
-          fontFamily: 'Montserrat',
-          scaffoldBackgroundColor: const Color(0xFF121212),
-          cardColor: const Color(0xFF1E1E1E),
-          textTheme: const TextTheme(
-            bodyLarge: TextStyle(color: Colors.white),
-            bodyMedium: TextStyle(color: Colors.white),
-            bodySmall: TextStyle(color: Colors.white70),
-          ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF1E1E1E),
-            foregroundColor: Colors.white,
-            elevation: 0,
-          ),
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: const Color(0xFF2A2A2A),
-            border: const OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(8)),
-              borderSide: BorderSide(color: Colors.grey),
-            ),
-            hintStyle: const TextStyle(color: Colors.white70),
-            labelStyle: const TextStyle(color: Colors.white),
-          ),
-          elevatedButtonTheme: ElevatedButtonThemeData(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.purple,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-          outlinedButtonTheme: OutlinedButtonThemeData(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.purple,
-              side: const BorderSide(color: Colors.purple),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-          switchTheme: SwitchThemeData(
-            thumbColor: MaterialStateProperty.all(Colors.purple),
-            trackColor: MaterialStateProperty.all(Colors.purple.withOpacity(0.3)),
-          ),
-        ),
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
         themeMode: _getThemeMode(themeMode, context),
         home: const SplashScreen(),
       ),

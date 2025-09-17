@@ -171,12 +171,6 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> with Tick
               color: Colors.white.withOpacity(0.2),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.white, size: 24),
-              onPressed: () {
-                ref.read(userProvider.notifier).loadUserProfile();
-              },
-            ),
           ),
         ],
         leading: Container(
@@ -449,23 +443,6 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> with Tick
                 ),
               ),
               const SizedBox(height: 24),
-              ElevatedButton.icon(
-                onPressed: () {
-                  ref.read(userProvider.notifier).clearError();
-                  ref.read(userProvider.notifier).loadUserProfile();
-                },
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF667eea),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 2,
-                ),
-              ),
             ],
           ),
         ),
