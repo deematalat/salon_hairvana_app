@@ -4,6 +4,8 @@ import '../providers/appointment_provider.dart';
 import '../widgets/appointment_card.dart';
 import '../../domain/entities/appointment.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../core/widgets/enhanced_responsive_layout.dart';
+import '../../../../core/utils/enhanced_responsive_utils.dart';
 
 class AppointmentsScreen extends ConsumerStatefulWidget {
   const AppointmentsScreen({Key? key}) : super(key: key);
@@ -45,7 +47,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
   @override
   Widget build(BuildContext context) {
     final appointmentState = ref.watch(appointmentNotifierProvider);
-    final isTablet = MediaQuery.of(context).size.width > 600;
+    final screenInfo = EnhancedResponsiveUtils.getScreenInfo(context);
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     // Appointments are loaded in initState to prevent infinite loops
@@ -128,7 +130,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
               // Header
               Container(
                 padding: EdgeInsets.symmetric(
-                  horizontal: isTablet ? 24 : 16,
+                  horizontal: EnhancedResponsiveUtils.isTablet(context) ? 24 : 16,
                   vertical: 16,
                 ),
                 decoration: BoxDecoration(
@@ -155,7 +157,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                     Icon(
                       Icons.calendar_today,
                       color: Colors.white,
-                      size: isTablet ? 32 : 28,
+                      size: EnhancedResponsiveUtils.isTablet(context) ? 32 : 28,
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -166,7 +168,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                             'Appointments',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: isTablet ? 28 : 24,
+                              fontSize: EnhancedResponsiveUtils.isTablet(context) ? 28 : 24,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -174,7 +176,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                             'Manage your salon appointments',
                             style: TextStyle(
                               color: Colors.white.withOpacity(0.9),
-                              fontSize: isTablet ? 16 : 14,
+                              fontSize: EnhancedResponsiveUtils.isTablet(context) ? 16 : 14,
                             ),
                           ),
                         ],
@@ -194,11 +196,11 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                   indicatorColor: const Color(0xFFB16CEA),
                   indicatorWeight: 3,
                   labelStyle: TextStyle(
-                    fontSize: isTablet ? 16 : 14,
+                    fontSize: EnhancedResponsiveUtils.isTablet(context) ? 16 : 14,
                     fontWeight: FontWeight.w600,
                   ),
                   unselectedLabelStyle: TextStyle(
-                    fontSize: isTablet ? 16 : 14,
+                    fontSize: EnhancedResponsiveUtils.isTablet(context) ? 16 : 14,
                     fontWeight: FontWeight.w500,
                   ),
                   tabs: const [
@@ -219,7 +221,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                       appointmentState.upcomingAppointments,
                       'No upcoming appointments',
                       Icons.schedule,
-                      isTablet,
+                      EnhancedResponsiveUtils.isTablet(context),
                       isDarkMode,
                       isRequest: false,
                       storageKey: 'appointments_upcoming',
@@ -230,7 +232,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                       appointmentState.pastAppointments,
                       'No past appointments',
                       Icons.history,
-                      isTablet,
+                      EnhancedResponsiveUtils.isTablet(context),
                       isDarkMode,
                       isRequest: false,
                       storageKey: 'appointments_past',
@@ -241,7 +243,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
                       appointmentState.requestAppointments,
                       'No appointment requests',
                       Icons.pending_actions,
-                      isTablet,
+                      EnhancedResponsiveUtils.isTablet(context),
                       isDarkMode,
                       isRequest: true,
                       storageKey: 'appointments_requests',
@@ -261,9 +263,10 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
     String emptyMessage,
     IconData emptyIcon,
     bool isTablet,
-    bool isDarkMode,
-    {required bool isRequest, required String storageKey}
-  ) {
+    bool isDarkMode, {
+    bool isRequest = false,
+    String? storageKey,
+  }) {
     Logger.info('Building appointments list:');
     Logger.info('- isRequest: $isRequest');
     Logger.info('- appointments length: ${appointments.length}');
@@ -277,14 +280,14 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
           children: [
             Icon(
               emptyIcon,
-              size: isTablet ? 80 : 64,
+              size: EnhancedResponsiveUtils.isTablet(context) ? 80 : 64,
               color: isDarkMode ? Colors.white54 : Colors.black38,
             ),
             const SizedBox(height: 16),
             Text(
               emptyMessage,
               style: TextStyle(
-                fontSize: isTablet ? 20 : 18,
+                fontSize: EnhancedResponsiveUtils.isTablet(context) ? 20 : 18,
                 fontWeight: FontWeight.w600,
                 color: isDarkMode ? Colors.white : Colors.black87,
               ),
@@ -293,7 +296,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
             Text(
               'Check back later for new appointments',
               style: TextStyle(
-                fontSize: isTablet ? 16 : 14,
+                fontSize: EnhancedResponsiveUtils.isTablet(context) ? 16 : 14,
                 color: isDarkMode ? Colors.white70 : Colors.black54,
               ),
             ),
@@ -304,8 +307,8 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen>
 
     Logger.info('Building list with ${appointments.length} appointments');
     return ListView.builder(
-      key: PageStorageKey<String>(storageKey),
-      padding: EdgeInsets.all(isTablet ? 24 : 16),
+      key: storageKey != null ? PageStorageKey<String>(storageKey!) : null,
+      padding: EdgeInsets.all(EnhancedResponsiveUtils.isTablet(context) ? 24 : 16),
       itemCount: appointments.length,
       itemBuilder: (context, index) {
         final appointment = appointments[index];

@@ -103,3 +103,10 @@ class EarningsSummaryResponse {
 
 
 
+
+
+
+
+
+
+

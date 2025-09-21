@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../../domain/entities/staff_member.dart';
+import '../../../../core/widgets/cached_image_widget.dart';
 
 class StaffMemberCard extends StatelessWidget {
   final StaffMember staffMember;
@@ -210,16 +211,24 @@ class StaffMemberCard extends StatelessWidget {
     // Check if it's a URL (starts with http:// or https://)
     if (avatarPath.startsWith('http://') || avatarPath.startsWith('https://')) {
       print('Loading staff avatar from URL: $avatarPath');
-      return CachedNetworkImage(
+      return CachedImageWidget(
         imageUrl: avatarPath,
-        fit: BoxFit.cover,
         width: 60,
         height: 60,
-        errorWidget: (context, error, stackTrace) {
-          print('Staff avatar network error: $error');
-          return _buildFallbackAvatar();
-        },
-        placeholder: (context, url) => Container(
+        fit: BoxFit.cover,
+        borderRadius: BorderRadius.circular(30),
+        errorWidget: Container(
+          width: 60,
+          height: 60,
+          decoration: const BoxDecoration(
+            color: Color(0xFFB16CEA),
+            shape: BoxShape.circle,
+          ),
+          child: const Center(
+            child: Icon(Icons.person, color: Colors.white),
+          ),
+        ),
+        placeholder: Container(
           width: 60,
           height: 60,
           decoration: const BoxDecoration(

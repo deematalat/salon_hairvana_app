@@ -4,6 +4,7 @@ import '../../domain/repositories/appointment_repository.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/services/api_interceptor.dart';
 import '../../../../core/services/secure_storage_service.dart';
+import '../../../../core/services/cache_service.dart';
 import '../../../../core/config/api_config.dart';
 import '../../../../core/utils/logger.dart';
 
@@ -11,6 +12,7 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
   final ApiService _apiService = ApiService.instance;
   final ApiInterceptor _apiInterceptor = ApiInterceptor();
   final SecureStorageService _storage = SecureStorageService.instance;
+  final CacheService _cacheService = CacheService();
 
   // Helper method to get the currently selected salon ID
   Future<String?> _getSelectedSalonId() async {
@@ -25,14 +27,23 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
   @override
   Future<List<Appointment>> getUpcomingAppointments() async {
     try {
-      Logger.info('Fetching upcoming appointments from dedicated endpoint');
-      
       // Get the currently selected salon ID
       final selectedSalonId = await _getSelectedSalonId();
       if (selectedSalonId == null) {
         Logger.warning('No salon selected, returning empty upcoming appointments');
         return [];
       }
+      
+      final cacheKey = CacheKeys.withSalonId('${CacheKeys.appointments}_upcoming', selectedSalonId);
+      
+      // Check cache first
+      final cachedData = await _cacheService.getCachedData<List<dynamic>>(cacheKey);
+      if (cachedData != null) {
+        Logger.info('Returning cached upcoming appointments');
+        return cachedData.map((json) => Appointment.fromJson(json)).toList();
+      }
+      
+      Logger.info('Fetching upcoming appointments from API');
       
       final token = await _storage.getToken();
       if (token == null) {
@@ -54,8 +65,16 @@ class AppointmentRepositoryImpl implements AppointmentRepository {
           final upcomingAppointments = (responseBody['data']['appointments'] as List<dynamic>? ?? [])
               .map((appointment) => Appointment.fromJson(appointment))
               .toList();
+          
+          // Cache the raw appointment data
+          await _cacheService.cacheData(
+            cacheKey,
+            responseBody['data']['appointments'],
+            duration: CacheDurations.appointments,
+            persistToDisk: true,
+          );
               
-          Logger.info('Successfully fetched ${upcomingAppointments.length} upcoming appointments');
+          Logger.info('Successfully fetched and cached ${upcomingAppointments.length} upcoming appointments');
           return upcomingAppointments;
         } else {
           Logger.error('Invalid response format for upcoming appointments');

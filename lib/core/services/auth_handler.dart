@@ -144,10 +144,12 @@ class AuthHandler {
       final token = await _storage.getToken();
       if (token != null && token.isNotEmpty) {
         try {
+          // Use the specific logout endpoint as requested
           await _apiService.post(
-            '${ApiConfig.baseUrl}${ApiConfig.logout}',
+            '${ApiConfig.baseUrl}/salon/owner-auth/logout',
             headers: {'Authorization': 'Bearer $token'},
           );
+          Logger.info('Successfully logged out from server');
         } catch (e) {
           Logger.warning('Logout API call failed: $e');
         }

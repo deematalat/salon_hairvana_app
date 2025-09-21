@@ -65,11 +65,10 @@ class _SupportMessageScreenState extends ConsumerState<SupportMessageScreen> {
               ),
             );
             
-            // Safely navigate back with a small delay to ensure UI is updated
-            final navigator = Navigator.of(context);
-            Future.delayed(const Duration(milliseconds: 500), () {
-              if (mounted && navigator.canPop()) {
-                navigator.pop();
+            // Navigate back immediately after UI update
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
               }
             });
           }

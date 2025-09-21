@@ -81,14 +81,14 @@ class ApiConfig {
   
 
   
-  // Service endpoints - DISABLED due to 404 errors
-  // static const String getServices = '/salon/services/salon'; // Will append /{salonId}/services
-  // static const String getAllAvailableServices = '/salon/services/all';
-  // static const String getSpecificService = '/salon/services'; // Will append /{serviceId}
-  // static const String createService = '/salon/services/salon'; // Will append /{salonId}/create
-  // static const String updateService = '/salon/services/salon'; // Will append /{salonId}/service/{serviceId}
-  // static const String deleteService = '/salon/services/salon'; // Will append /{salonId}/service/{serviceId}/remove
-  // static const String addExistingServiceToSalon = '/salon/services/add-to-salon';
+  // Service endpoints
+  static const String getServices = '/salon/services/salon'; // Will append /{salonId}/services
+  static const String getAllAvailableServices = '/salon/services/all';
+  static const String getSpecificService = '/salon/services'; // Will append /{serviceId}
+  static const String createService = '/salon/services/salon'; // Will append /{salonId}/service/create
+  static const String updateService = '/salon/services/salon'; // Will append /{salonId}/service/{serviceId}
+  static const String deleteService = '/salon/services/salon'; // Will append /{salonId}/service/{serviceId}/remove
+  static const String addExistingServiceToSalon = '/salon/services/add-to-salon';
   
   // Salon Owner endpoints
   static const String getOwnerSalons = '/salon/salons'; // Use the working endpoint
@@ -125,6 +125,9 @@ class ApiConfig {
   static const String supportTicketById = '$support/tickets'; // Will append /{ticketId}
   static const String supportTicketMessages = '$support/tickets'; // Will append /{ticketId}/messages
   static const String supportCategories = '$support/categories';
+  
+  // Device endpoints
+  static const String devices = '/salon/devices';
   
   // Payment Methods endpoints - DISABLED due to potential 404 errors
   // static const String getPaymentMethods = '/salon/payment-methods';

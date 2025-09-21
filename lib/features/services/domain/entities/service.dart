@@ -35,12 +35,14 @@ class Service {
       price: json['price'] ?? '',
       duration: json['duration'] ?? 0,
       isPopular: json['is_popular'] ?? false,
-      imagePath: json['image_path'],
+      imagePath: json['image_url'] ?? json['image_path'], // Handle both field names
       specialOffers: json['special_offers'],
       salonId: json['salon_id'],
-      salonService: json['salon_service'] != null 
-          ? SalonService.fromJson(json['salon_service']) 
-          : null,
+      salonService: json['salon_services'] != null 
+          ? SalonService.fromJson(json['salon_services']) 
+          : json['salon_service'] != null 
+              ? SalonService.fromJson(json['salon_service']) 
+              : null,
       salons: json['salons'] != null 
           ? (json['salons'] as List).map((item) => Salon.fromJson(item)).toList()
           : null,
@@ -114,6 +116,7 @@ class Salon {
   final String ownerId;
   final List<String> gallery;
   final List<String> services;
+  final SalonService? salonServices;
 
   const Salon({
     required this.id,
@@ -129,6 +132,7 @@ class Salon {
     required this.ownerId,
     required this.gallery,
     required this.services,
+    this.salonServices,
   });
 
   factory Salon.fromJson(Map<String, dynamic> json) {
@@ -146,6 +150,9 @@ class Salon {
       ownerId: json['owner_id'] ?? '',
       gallery: (json['gallery'] as List<dynamic>?)?.cast<String>() ?? [],
       services: (json['services'] as List<dynamic>?)?.cast<String>() ?? [],
+      salonServices: json['salon_services'] != null 
+          ? SalonService.fromJson(json['salon_services']) 
+          : null,
     );
   }
 
@@ -164,6 +171,7 @@ class Salon {
       'owner_id': ownerId,
       'gallery': gallery,
       'services': services,
+      'salon_services': salonServices?.toJson(),
     };
   }
 }

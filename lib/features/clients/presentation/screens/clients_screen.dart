@@ -5,10 +5,12 @@ import '../../domain/entities/client.dart';
 import '../providers/client_provider.dart';
 import '../../../../core/widgets/refresh_indicator_widget.dart';
 import '../../../../core/widgets/modern_card.dart';
+import '../../../../core/widgets/cached_image_widget.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/services/secure_storage_service.dart';
+import '../../../../core/services/initialization_service.dart';
 
 class ClientsScreen extends ConsumerStatefulWidget {
   const ClientsScreen({Key? key}) : super(key: key);
@@ -35,23 +37,17 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> with WidgetsBindi
   Future<void> _initializeScreen() async {
     print('Initializing clients screen...');
     
-    // Get the current salon ID
-    final currentSalonId = await SecureStorageService.instance.getLastSelectedSalonId();
-    _lastKnownSalonId = currentSalonId;
-    print('Current salon ID: $currentSalonId');
+    // Use the initialization service to properly manage initialization
+    final initService = ref.read(initializationServiceProvider);
     
-    // Load clients if needed
-    await _loadClientsIfNeeded();
-    
-    // Add a fallback timer in case the initial load fails
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        final clientsState = ref.read(clientsProvider);
-        if (clientsState.clients.isEmpty && !clientsState.isLoading && clientsState.error == null) {
-          print('Fallback: Attempting to load clients again after 2 seconds...');
-          _loadClientsIfNeeded();
-        }
-      }
+    await initService.initializeComponent('clients_screen', () async {
+      // Get the current salon ID
+      final currentSalonId = await SecureStorageService.instance.getLastSelectedSalonId();
+      _lastKnownSalonId = currentSalonId;
+      print('Current salon ID: $currentSalonId');
+      
+      // Load clients if needed
+      await _loadClientsIfNeeded();
     });
   }
 
@@ -63,8 +59,9 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> with WidgetsBindi
       if (clientsState.clients.isEmpty && !clientsState.isLoading) {
         print('Loading clients - current state: clients=${clientsState.clients.length}, loading=${clientsState.isLoading}, error=${clientsState.error}');
         
-        // Add a small delay to ensure salon selection is properly initialized
-        await Future.delayed(const Duration(milliseconds: 300));
+        // Wait for salon selection to be properly initialized
+        final initService = ref.read(initializationServiceProvider);
+        await initService.waitForInitialization('salon_selection');
         
         // Check salon selection before loading
         final currentSalonId = await SecureStorageService.instance.getLastSelectedSalonId();
@@ -441,24 +438,25 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> with WidgetsBindi
               shape: BoxShape.circle,
               boxShadow: AppShadows.getCardShadow(Theme.of(context).brightness == Brightness.dark),
             ),
-            child: CircleAvatar(
-              radius: 28,
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              backgroundImage: client.avatar != null 
-                ? NetworkImage('https://hairvana.uplancerps.com/backend/uploads/avatars/${client.avatar}')
-                : null,
-              child: client.avatar == null 
-                ? Text(
+            child: client.avatar != null 
+              ? CachedAvatarWidget(
+                  imageUrl: 'https://hairvana.uplancerps.com/backend/uploads/avatars/${client.avatar}',
+                  radius: 28,
+                  fallbackInitials: client.name.isNotEmpty ? client.name[0].toUpperCase() : 'C',
+                )
+              : CircleAvatar(
+                  radius: 28,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  child: Text(
                     client.initials,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onPrimary,
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     ),
-                  )
-                : null,
+                  ),
+                ),
             ),
-          ),
           const SizedBox(width: AppSpacing.lg),
           
           // Client Info
@@ -590,4 +588,4 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> with WidgetsBindi
       ),
     );
   }
-} 
+}

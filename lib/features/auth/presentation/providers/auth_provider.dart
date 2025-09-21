@@ -3,6 +3,7 @@ import '../../../../core/models/auth_models.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/services/secure_storage_service.dart';
 import '../../../../core/services/firebase_messaging_service.dart';
+import '../../../../core/services/device_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 
@@ -49,6 +50,7 @@ class AuthState {
 class AuthNotifier extends StateNotifier<AuthState> {
   final AuthRepository _authRepository;
   final FirebaseMessagingService _firebaseMessaging = FirebaseMessagingService();
+  final DeviceService _deviceService = DeviceService();
 
   AuthNotifier(this._authRepository) : super(AuthState()) {
     // Check for stored authentication on initialization
@@ -92,8 +94,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final response = await _authRepository.login(email, password);
       
       if (response.success) {
-        // Get device token after successful login
-        await _getAndLogDeviceToken();
+        // Register device token after successful login
+        await _registerDeviceToken();
         
         state = state.copyWith(
           isLoading: false,
@@ -137,8 +139,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final response = await _authRepository.register(name, email, password, confirmPassword, salonName, phone);
       
       if (response.success) {
-        // Get device token after successful registration
-        await _getAndLogDeviceToken();
+        // Register device token after successful registration
+        await _registerDeviceToken();
         
         state = state.copyWith(
           isLoading: false,
@@ -239,6 +241,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         // Get updated user data after token refresh
         final user = await _authRepository.getCurrentUser();
         
+        // Re-register device token after successful token refresh
+        await _registerDeviceToken();
+        
         state = state.copyWith(
           isAuthenticated: true,
           user: user,
@@ -279,18 +284,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  /// Get and log device token for push notifications
-  Future<void> _getAndLogDeviceToken() async {
+  /// Register device token with the backend for push notifications
+  Future<void> _registerDeviceToken() async {
     try {
-      final deviceToken = await _firebaseMessaging.getDeviceToken();
-      if (deviceToken != null) {
-        print('🔔 Device Token Retrieved: $deviceToken');
-        print('📱 User logged in successfully with device token');
+      final success = await _deviceService.registerDeviceToken();
+      if (success) {
+        print('✅ Device token registered successfully with backend');
       } else {
-        print('❌ Failed to retrieve device token');
+        print('❌ Failed to register device token with backend');
       }
     } catch (e) {
-      print('❌ Error retrieving device token: $e');
+      print('❌ Error registering device token: $e');
     }
   }
 }
